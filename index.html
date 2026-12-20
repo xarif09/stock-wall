@@ -267,7 +267,24 @@ function normalize(v) {
 const Suggest = (() => {
   const box = document.createElement("div"); box.id = "suggest"; box.hidden = true;
   document.addEventListener("DOMContentLoaded", () => document.body.append(box));
-  let items = [], active = -1, pick = null;
+  let items = [], active = -1, pick = null, remote = [], timer = null, lastQ = "";
+  // ค้นหาจาก Yahoo ผ่าน Apps Script (ต้องใช้ Code.gs รุ่นที่มีการค้นหา) เพื่อให้เจอหุ้นทุกตัว ไม่ใช่แค่ในรายการที่ฝังมา
+  function searchRemote(q, input) {
+    clearTimeout(timer);
+    const api = apiUrl(); if (!api || q.length < 2) return;
+    timer = setTimeout(async () => {
+      try {
+        const r = await fetch(api + (api.includes("?") ? "&" : "?") + "q=" + encodeURIComponent(q.replace(/^SET:/, "")));
+        const d = await r.json();
+        if (lastQ !== q || box.hidden || !Array.isArray(d.results)) return;
+        remote = d.results.map(x => {
+          const thai = /\.BK$/.test(x.s) && !x.s.startsWith("^");
+          return [thai ? "SET:" + x.s.slice(0, -3) : x.s, (x.n || x.s) + " · " + (thai ? "หุ้นไทย" : (x.x || x.t || "")), thai ? 0 : 1];
+        }).sort((a, b) => a[2] - b[2]);
+        items = rank(q); active = -1; draw();
+      } catch (e) {}
+    }, 300);
+  }
   const esc = t => String(t).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
   function rank(q) {
     const qq = q.replace(/^SET:/, "");
@@ -278,7 +295,8 @@ const Suggest = (() => {
       if (score >= 0) hits.push([score, k, code, name]);
     });
     hits.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-    const out = hits.slice(0, 7).map(h => [h[2], h[3]]);
+    const out = hits.slice(0, 6).map(h => [h[2], h[3]]);
+    for (const r of remote) { if (out.length >= 12) break; if (!out.some(o => o[0] === r[0])) out.push(r); }
     if (/^[A-Z0-9.\-]+$/.test(qq)) {   // ชื่อที่ไม่อยู่ในรายการ ยังเลือกตลาดได้เอง
       if (!out.some(o => o[0] === "SET:" + qq)) out.push(["SET:" + qq, "หาชื่อนี้ในตลาดหุ้นไทย"]);
       if (!q.startsWith("SET:") && !out.some(o => o[0] === qq)) out.push([qq, "หาชื่อนี้ในตลาดสหรัฐและอื่นๆ"]);
@@ -289,11 +307,13 @@ const Suggest = (() => {
     box.innerHTML = items.map((it, k) => '<div class="opt' + (k === active ? " on" : "") + '" data-k="' + k + '"><b>' + esc(it[0]) + "</b><span>" + esc(it[1]) + "</span></div>").join("") +
       '<div class="hint">↑ ↓ เลือก · Enter ยืนยัน · Esc ยกเลิก</div>';
   }
-  function hide() { box.hidden = true; items = []; active = -1; }
+  function hide() { box.hidden = true; items = []; active = -1; clearTimeout(timer); }
   function show(input, onPick) {
     const q = input.value.trim().toUpperCase();
     if (!q) return hide();
-    items = rank(q); active = -1; pick = onPick;
+    if (q !== lastQ) remote = [];
+    lastQ = q; items = rank(q); active = -1; pick = onPick;
+    searchRemote(q, input);
     if (!items.length) return hide();
     const r = input.getBoundingClientRect();
     box.style.left = Math.max(4, Math.min(r.left, innerWidth - 370)) + "px"; box.style.top = (r.bottom + 3) + "px";

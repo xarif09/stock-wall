@@ -10,6 +10,7 @@ var CACHE_SECONDS = 45;
 
 function doGet(e) {
   var p = (e && e.parameter) || {};
+  if (p.q) return json_(search_(String(p.q)));
   var iv = RANGE[p.i] ? p.i : '1d';
   var syms = String(p.s || '').split(',')
     .map(function (s) { return s.trim(); })
@@ -45,7 +46,35 @@ function doGet(e) {
       }
     });
   }
-  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+  return json_(out);
+}
+
+function json_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+/** ค้นหาหุ้นจากชื่อย่อหรือชื่อบริษัท: .../exec?q=gunkul */
+function search_(q) {
+  q = q.trim().slice(0, 40);
+  if (!q) return { results: [] };
+  var cache = CacheService.getScriptCache();
+  var key = 'q|' + q.toLowerCase();
+  var hit = cache.get(key);
+  if (hit) return JSON.parse(hit);
+  var out = { results: [] };
+  try {
+    var r = UrlFetchApp.fetch('https://query1.finance.yahoo.com/v1/finance/search?q=' + encodeURIComponent(q) +
+      '&quotesCount=12&newsCount=0&listsCount=0&enableFuzzyQuery=false', { muteHttpExceptions: true });
+    if (r.getResponseCode() !== 200) throw new Error('Yahoo ตอบ ' + r.getResponseCode());
+    var quotes = JSON.parse(r.getContentText()).quotes || [];
+    out.results = quotes.filter(function (x) { return x.symbol; }).map(function (x) {
+      return { s: x.symbol, n: x.shortname || x.longname || '', x: x.exchDisp || x.exchange || '', t: x.typeDisp || x.quoteType || '' };
+    });
+    cache.put(key, JSON.stringify(out), 21600);
+  } catch (err) {
+    out.error = String(err.message || err);
+  }
+  return out;
 }
 
 function parseChart_(j) {
@@ -77,4 +106,5 @@ function round_(x) { return Math.round(x * 100000) / 100000; }
 function test() {
   var out = doGet({ parameter: { i: '1d', s: 'PTT.BK,AAPL' } }).getContent();
   Logger.log(out.slice(0, 400));
+  Logger.log(JSON.stringify(search_('gunkul')).slice(0, 400));
 }
