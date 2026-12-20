@@ -212,8 +212,8 @@
 const LC = LightweightCharts;
 const CONFIG = window.STOCK_WALL_CONFIG || {};
 const LAYOUTS = [[1,1],[2,1],[2,2],[3,2],[3,3],[4,3],[4,4],[5,4],[6,4]];
-const INTERVALS = [["1m","1น."],["5m","5น."],["15m","15น."],["1h","1ชม."],["1d","วัน"],["1w","สัปดาห์"],["1M","เดือน"]];
-const YAHOO_IV = { "1m":"1m", "5m":"5m", "15m":"15m", "1h":"60m", "1d":"1d", "1w":"1wk", "1M":"1mo" };
+const INTERVALS = [["1m","1น."],["5m","5น."],["15m","15น."],["1h","1ชม."],["4h","4ชม."],["1d","วัน"],["1w","สัปดาห์"],["1M","เดือน"]];
+const YAHOO_IV = { "1m":"1m", "5m":"5m", "15m":"15m", "1h":"60m", "4h":"60m", "1d":"1d", "1w":"1wk", "1M":"1mo" };
 const INDICATORS = [["vol","Vol"],["ema20","EMA20"],["ema50","EMA50"],["ema200","EMA200"],["bb","BB"],["rsi","RSI"],["macd","MACD"]];
 const IND_COLOR = { ema20: "#f2a900", ema50: "#4c9bf5", ema200: "#c678dd", bb: "#7f8ea3", rsi: "#b58cf0", macd: "#4c9bf5", signal: "#f08a4b" };
 const DEFAULT_SYMBOLS = ["SET:SET","SET:PTT","SET:AOT","SET:KBANK","AAPL","NVDA","OANDA:XAUUSD","FX:USDTHB","BTCUSDT",
@@ -825,9 +825,21 @@ async function loadYahoo(seq) {
       continue;
     }
     c.bars = d.t.map((t, k) => ({ time: t + TZ_SHIFT, open: d.o[k], high: d.h[k], low: d.l[k], close: d.c[k], volume: d.v[k] }));
+    if (state.interval === "4h") c.bars = to4h(c.bars);
     c.meta = { name: d.name, prev: d.prev, cur: d.cur, src: d.src };
     showMsg(c, ""); paint(c);
   }
+}
+
+// Yahoo ไม่มีแท่ง 4 ชั่วโมง จึงรวมจากแท่ง 1 ชั่วโมง ทีละ 4 แท่งภายในวันเดียวกัน
+function to4h(bars) {
+  const out = []; let cur = null, n = 0, day = -1;
+  for (const b of bars) {
+    const d = Math.floor(b.time / 86400);
+    if (!cur || n === 4 || d !== day) { cur = { ...b }; out.push(cur); n = 1; day = d; }
+    else { cur.high = Math.max(cur.high, b.high); cur.low = Math.min(cur.low, b.low); cur.close = b.close; cur.volume += b.volume; n++; }
+  }
+  return out;
 }
 
 async function loadBinance(seq) {
