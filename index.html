@@ -408,11 +408,26 @@ const Suggest = (() => {
     }
     return out;
   }
+  // หน้ากลุ่ม/รายการโปรด: ตัวเลือกมีเฉพาะตัวที่อยู่ในกลุ่มนั้น
+  function inScope(q) {
+    const qq = q.replace(/^SET:/, ""), qn = qq.replace(/[\s.\-]/g, "");
+    const byCode = new Map(SEARCH.map(x => [x.code, x]));
+    const out = [];
+    curList.forEach(code => {
+      const x = byCode.get(code) || { name: "", tick: String(code).replace(/^[A-Z]+:/, ""), nm: "", nn: "" };
+      const sc = !q || x.tick.startsWith(qq) ? 0 : (qq.length >= 2 && (x.nm.includes(qq) || x.nn.includes(qn))) ? 1 : -1;
+      if (sc >= 0) out.push([code, x.name, sc]);
+    });
+    out.sort((a, b) => a[2] - b[2]);
+    if (out.length) out[0] = [out[0][0], out[0][1], 0, "ตัวเลือกในกลุ่มนี้"];
+    return out;
+  }
   function hide() { box.hidden = true; items = []; active = -1; clearTimeout(timer); }
   function show(input, onPick) {
     const q = input.value.trim().toUpperCase();
     pick = onPick; active = -1;
-    if (!q) { lastQ = ""; remote = []; note = ""; clearTimeout(timer); items = browse(); }
+    if (state.view.t !== "board") { lastQ = q; remote = []; clearTimeout(timer); items = inScope(q); note = items.length ? "" : "ไม่มีชื่อนี้ในกลุ่มนี้ (เพิ่มหุ้นเข้ากลุ่มได้ที่ปุ่ม แก้กลุ่มของฉัน)"; if (!items.length) { box.hidden = false; const r0 = input.getBoundingClientRect(); box.style.left = Math.max(4, Math.min(r0.left, innerWidth - 370)) + "px"; box.style.top = (r0.bottom + 3) + "px"; draw(); return; } }
+    else if (!q) { lastQ = ""; remote = []; note = ""; clearTimeout(timer); items = browse(); }
     else {
       if (q !== lastQ) { remote = []; note = ""; }
       lastQ = q; items = rank(q);
@@ -503,8 +518,13 @@ function makeCell(i, idx) {
     const v = normalize(cell.input.value);
     if (!v) { cell.input.value = curList[idx]; return; }
     cell.input.value = v;
+    if (v !== curList[idx] && state.view.t !== "board") {
+      const at = curList.indexOf(v);
+      if (at < 0) { cell.input.value = curList[idx]; return; }
+      if (state.view.t === "group" && !Array.isArray(state.groups)) { state.groups = JSON.parse(JSON.stringify(DEFAULT_GROUPS)); state.groupsVer = GROUPS_VER; curList = viewList(); }
+      curList[at] = curList[idx]; curList[idx] = v; save(); setTimeout(render, 0); return;
+    }
     if (v !== curList[idx]) {
-      if (state.view.t === "group" && !Array.isArray(state.groups)) state.groups = DEFAULT_GROUPS;
       curList[idx] = v; save(); drawStar(); cell.info = resolve(v); cell.bars = []; cell.meta = {}; cell.fitted = false; clearHead(cell); showMsg(cell, "กำลังโหลด…");
       buildChart(cell); loadAll();
     }
@@ -793,8 +813,10 @@ function fitLayout(count) {
   state.cols = c; state.rows = r;
 }
 function selectView(view) {
+  if (state.view.t === "board") state.board = [state.cols, state.rows];
   state.view = view; page = 0;
   if (view.t !== "board") fitLayout(viewList().length);
+  else if (Array.isArray(state.board)) [state.cols, state.rows] = state.board;
   save(); render(); renderSide();
 }
 function sideItem(label, count, pressed, onClick) {
@@ -808,7 +830,7 @@ function renderSide() {
   const open = new Set([...side.querySelectorAll("details[open]")].map(d => d.dataset.g));
   side.hidden = !state.side; side.innerHTML = "";
   side.append(sideItem("★ รายการโปรด", state.favs.length, v.t === "fav", () => selectView({ t: "fav" })));
-  side.append(sideItem("กระดานของฉัน", state.cols * state.rows, v.t === "board", () => selectView({ t: "board" })));
+  side.append(sideItem("กระดานของฉัน", v.t === "board" || !Array.isArray(state.board) ? state.cols * state.rows : state.board[0] * state.board[1], v.t === "board", () => selectView({ t: "board" })));
   const label = text => { const h = document.createElement("div"); h.className = "side-label"; h.textContent = text; side.append(h); };
   const addAuto = () => {
     if (!AUTO.length) return;
@@ -866,7 +888,7 @@ function addButtons(host, items, onClick) {
   items.forEach(it => { const b = document.createElement("button"); b.type = "button"; onClick.setup(b, it); b.addEventListener("click", () => onClick.run(it)); $(host).append(b); });
 }
 addButtons("layouts", LAYOUTS, { setup: (b, [c, r]) => { b.dataset.c = c; b.dataset.r = r; b.textContent = c * r === 1 ? "1" : c + "×" + r; b.title = c * r + " กราฟ"; },
-  run: ([c, r]) => { state.cols = c; state.rows = r; page = 0; save(); render(); renderSide(); } });
+  run: ([c, r]) => { state.cols = c; state.rows = r; page = 0; if (state.view.t === "board") state.board = [c, r]; save(); render(); renderSide(); } });
 $("page-prev").addEventListener("click", () => { page--; render(); });
 $("page-next").addEventListener("click", () => { page++; render(); });
 document.addEventListener("keydown", e => {
@@ -886,7 +908,7 @@ document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click
 $("btn-symbols").addEventListener("click", () => { $("symbols-text").value = state.symbols.join("\n"); $("dlg-symbols").showModal(); });
 $("symbols-save").addEventListener("click", () => {
   const list = $("symbols-text").value.split(/[\n,]+/).map(s => s.trim().toUpperCase()).filter(Boolean);
-  if (list.length) { state.symbols = list; state.view = { t: "board" }; save(); render(); renderSide(); }
+  if (list.length) { state.symbols = list; selectView({ t: "board" }); }
   $("dlg-symbols").close();
 });
 $("btn-side").addEventListener("click", () => { state.side = !state.side; save(); renderSide(); });
