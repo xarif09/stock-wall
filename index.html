@@ -70,12 +70,13 @@
   .cell-head input[readonly] { cursor: default; }
   @media (max-width: 700px) { #side { position: absolute; z-index: 10; top: 0; bottom: 0; box-shadow: 0 0 30px rgba(0,0,0,.5); } .main { position: relative; } }
   .cell { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--panel);
-          border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+          border: 1px solid var(--line); border-radius: 4px; overflow: hidden; container-type: inline-size; }
   .cell-head { display: flex; align-items: center; gap: 6px; padding: 2px 4px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-  .cell-head input { width: 9.5em; flex: none; border-color: transparent; background: transparent; font-family: var(--mono);
+  .cell-head input { flex: 0 1 9.5em; min-width: 4.2em; width: 9.5em; border-color: transparent; background: transparent; font-family: var(--mono);
           font-size: 13px; font-weight: 600; padding: 2px 4px; text-transform: uppercase; }
   .cell-head input:hover, .cell-head input:focus { border-color: var(--line); background: var(--bg); }
   .cell-head .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: 12px; }
+  .cell-head .price, .cell-head .chg, .cell-head .cur, .cell-head button { flex: none; }
   .cell-head .price { font-family: var(--mono); font-weight: 600; font-variant-numeric: tabular-nums; }
   .cell-head .cur { font-size: 11px; color: var(--muted); margin-left: -3px; }
   .cell-head .chg { font-family: var(--mono); font-size: 12px; padding: 1px 6px; border-radius: 3px; font-variant-numeric: tabular-nums; }
@@ -87,6 +88,8 @@
   .legend { position: absolute; left: 6px; top: 4px; z-index: 3; pointer-events: none; font-family: var(--mono);
             font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; display: flex; flex-wrap: wrap; gap: 0 8px; right: 64px; }
   .legend b { font-weight: 500; color: var(--text); }
+  @container (max-width: 430px) { .legend { flex-wrap: nowrap; white-space: nowrap; overflow: hidden; } .cell-head .name { display: none; } }
+  @container (max-width: 340px) { .cell-head .cur { display: none; } .cell-head { gap: 3px; } .cell-head .chg { padding: 1px 3px; } }
   .msg { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; text-align: center; padding: 14px;
          color: var(--muted); font-size: 13px; line-height: 1.6; background: var(--panel); }
   .msg[hidden] { display: none; }
@@ -214,7 +217,7 @@ const DEFAULT_GROUPS = [
     { name: "ค่าเงิน", symbols: ["FX:USDTHB","FX:EURUSD","FX:USDJPY","FX:GBPUSD","FX:EURTHB","FX:JPYTHB"] } ] }
 ];
 // รายชื่อสำหรับตัวช่วยค้นหา [รหัส, คำอธิบาย]
-const CATALOG = [["SET:SET", "ดัชนี SET · ตลาดหลักทรัพย์ไทย"], ["SET:ADVANC", "Advanced Info Service · หุ้นไทย"], ["SET:AOT", "Airports of Thailand · หุ้นไทย"], ["SET:AWC", "Asset World · หุ้นไทย"], ["SET:BANPU", "Banpu · หุ้นไทย"], ["SET:BBL", "Bangkok Bank · หุ้นไทย"], ["SET:BCH", "Bangkok Chain Hospital · หุ้นไทย"], ["SET:BCP", "Bangchak · หุ้นไทย"], ["SET:BCPG", "BCPG · หุ้นไทย"], ["SET:BDMS", "Bangkok Dusit Medical · หุ้นไทย"], ["SET:BEM", "Bangkok Expressway and Metro · หุ้นไทย"], ["SET:BGRIM", "B.Grimm Power · หุ้นไทย"], ["SET:BH", "Bumrungrad Hospital · หุ้นไทย"], ["SET:BJC", "Berli Jucker · หุ้นไทย"], ["SET:BLA", "Bangkok Life Assurance · หุ้นไทย"], ["SET:BTG", "Betagro · หุ้นไทย"], ["SET:BTS", "BTS Group · หุ้นไทย"], ["SET:CBG", "Carabao Group · หุ้นไทย"], ["SET:CENTEL", "Central Plaza Hotel · หุ้นไทย"], ["SET:CHG", "Chularat Hospital · หุ้นไทย"], ["SET:CK", "Ch. Karnchang · หุ้นไทย"], ["SET:CKP", "CK Power · หุ้นไทย"], ["SET:COM7", "Com7 · หุ้นไทย"], ["SET:CPALL", "CP All · หุ้นไทย"], ["SET:CPAXT", "CP Axtra · หุ้นไทย"], ["SET:CPF", "Charoen Pokphand Foods · หุ้นไทย"], ["SET:CPN", "Central Pattana · หุ้นไทย"], ["SET:CRC", "Central Retail · หุ้นไทย"], ["SET:DELTA", "Delta Electronics · หุ้นไทย"], ["SET:DOHOME", "Dohome · หุ้นไทย"], ["SET:EA", "Energy Absolute · หุ้นไทย"], ["SET:EGCO", "Electricity Generating · หุ้นไทย"], ["SET:ERW", "The Erawan Group · หุ้นไทย"], ["SET:GLOBAL", "Siam Global House · หุ้นไทย"], ["SET:GPSC", "Global Power Synergy · หุ้นไทย"], ["SET:GULF", "Gulf Development · หุ้นไทย"], ["SET:GUNKUL", "Gunkul Engineering · หุ้นไทย"], ["SET:HANA", "Hana Microelectronics · หุ้นไทย"], ["SET:HMPRO", "Home Product Center · หุ้นไทย"], ["SET:ICHI", "Ichitan · หุ้นไทย"], ["SET:IRPC", "IRPC · หุ้นไทย"], ["SET:ITC", "i-Tail · หุ้นไทย"], ["SET:IVL", "Indorama Ventures · หุ้นไทย"], ["SET:JAS", "Jasmine International · หุ้นไทย"], ["SET:JMART", "Jaymart · หุ้นไทย"], ["SET:JMT", "JMT Network · หุ้นไทย"], ["SET:KBANK", "Kasikornbank · หุ้นไทย"], ["SET:KCE", "KCE Electronics · หุ้นไทย"], ["SET:KKP", "Kiatnakin Phatra · หุ้นไทย"], ["SET:KTB", "Krung Thai Bank · หุ้นไทย"], ["SET:KTC", "Krungthai Card · หุ้นไทย"], ["SET:LH", "Land and Houses · หุ้นไทย"], ["SET:MEGA", "Mega Lifesciences · หุ้นไทย"], ["SET:MINT", "Minor International · หุ้นไทย"], ["SET:MTC", "Muangthai Capital · หุ้นไทย"], ["SET:OR", "PTT Oil and Retail · หุ้นไทย"], ["SET:OSP", "Osotspa · หุ้นไทย"], ["SET:PLANB", "Plan B Media · หุ้นไทย"], ["SET:PTT", "PTT · หุ้นไทย"], ["SET:PTTEP", "PTT Exploration and Production · หุ้นไทย"], ["SET:PTTGC", "PTT Global Chemical · หุ้นไทย"], ["SET:RATCH", "Ratch Group · หุ้นไทย"], ["SET:SAWAD", "Srisawad · หุ้นไทย"], ["SET:SCB", "SCB X · หุ้นไทย"], ["SET:SCC", "Siam Cement · หุ้นไทย"], ["SET:SCGP", "SCG Packaging · หุ้นไทย"], ["SET:SIRI", "Sansiri · หุ้นไทย"], ["SET:SJWD", "SCGJWD Logistics · หุ้นไทย"], ["SET:SPALI", "Supalai · หุ้นไทย"], ["SET:SPRC", "Star Petroleum Refining · หุ้นไทย"], ["SET:STA", "Sri Trang Agro · หุ้นไทย"], ["SET:STGT", "Sri Trang Gloves · หุ้นไทย"], ["SET:TCAP", "Thanachart Capital · หุ้นไทย"], ["SET:TFG", "Thaifoods Group · หุ้นไทย"], ["SET:TIDLOR", "Tidlor · หุ้นไทย"], ["SET:TISCO", "Tisco Financial · หุ้นไทย"], ["SET:TLI", "Thai Life Insurance · หุ้นไทย"], ["SET:TOA", "TOA Paint · หุ้นไทย"], ["SET:TOP", "Thai Oil · หุ้นไทย"], ["SET:TRUE", "True Corporation · หุ้นไทย"], ["SET:TTB", "TMBThanachart Bank · หุ้นไทย"], ["SET:TU", "Thai Union · หุ้นไทย"], ["SET:VGI", "VGI · หุ้นไทย"], ["SET:WHA", "WHA Corporation · หุ้นไทย"], ["SET:WHAUP", "WHA Utilities and Power · หุ้นไทย"], ["SET:AP", "AP Thailand · หุ้นไทย"], ["SET:AMATA", "Amata · หุ้นไทย"], ["SET:BAM", "Bangkok Commercial Asset Management · หุ้นไทย"], ["SET:BA", "Bangkok Airways · หุ้นไทย"], ["SET:AAV", "Asia Aviation · หุ้นไทย"], ["SET:M", "MK Restaurant · หุ้นไทย"], ["SET:MAJOR", "Major Cineplex · หุ้นไทย"], ["SET:ORI", "Origin Property · หุ้นไทย"], ["SET:QH", "Quality Houses · หุ้นไทย"], ["SET:PSH", "Pruksa Holding · หุ้นไทย"], ["SET:THG", "Thonburi Healthcare · หุ้นไทย"], ["SET:TQM", "TQM Alpha · หุ้นไทย"], ["SET:TTW", "TTW · หุ้นไทย"], ["SET:BEC", "BEC World · หุ้นไทย"], ["SET:AEONTS", "Aeon Thana Sinsap · หุ้นไทย"], ["SET:BAY", "Bank of Ayudhya · หุ้นไทย"], ["SET:TASCO", "Tipco Asphalt · หุ้นไทย"], ["SET:ITD", "Italian-Thai Development · หุ้นไทย"], ["SET:SISB", "SISB · หุ้นไทย"], ["SET:PR9", "Praram 9 Hospital · หุ้นไทย"], ["SET:RCL", "Regional Container Lines · หุ้นไทย"], ["SET:PSL", "Precious Shipping · หุ้นไทย"], ["SET:TTA", "Thoresen Thai · หุ้นไทย"], ["SET:THAI", "Thai Airways · หุ้นไทย"], ["SET:BBIK", "Bluebik · หุ้นไทย"], ["SET:BE8", "Beryl 8 Plus · หุ้นไทย"], ["SET:FORTH", "Forth Corporation · หุ้นไทย"], ["SET:SNNP", "Srinanaporn Marketing · หุ้นไทย"], ["SET:SAPPE", "Sappe · หุ้นไทย"], ["SET:NER", "North East Rubber · หุ้นไทย"], ["SET:TKN", "Taokaenoi · หุ้นไทย"], ["SET:XO", "Exotic Food · หุ้นไทย"], ["SET:AU", "After You · หุ้นไทย"], ["SET:PTG", "PTG Energy · หุ้นไทย"], ["SET:SPCG", "SPCG · หุ้นไทย"], ["SET:BPP", "Banpu Power · หุ้นไทย"], ["SET:TPIPL", "TPI Polene · หุ้นไทย"], ["SET:TPIPP", "TPI Polene Power · หุ้นไทย"], ["SET:BSRC", "Bangchak Sriracha · หุ้นไทย"], ["SET:MASTER", "Master Style · หุ้นไทย"], ["SET:SAV", "Samart Aviation · หุ้นไทย"], ["SET:SINGER", "Singer Thailand · หุ้นไทย"], ["SET:RS", "RS · หุ้นไทย"], ["AAPL", "Apple · สหรัฐ"], ["MSFT", "Microsoft · สหรัฐ"], ["GOOGL", "Alphabet · สหรัฐ"], ["AMZN", "Amazon · สหรัฐ"], ["META", "Meta Platforms · สหรัฐ"], ["NVDA", "Nvidia · สหรัฐ"], ["TSLA", "Tesla · สหรัฐ"], ["NFLX", "Netflix · สหรัฐ"], ["SPCX", "SpaceX (Space X) · สหรัฐ"], ["AMD", "Advanced Micro Devices · สหรัฐ"], ["AVGO", "Broadcom · สหรัฐ"], ["TSM", "Taiwan Semiconductor · สหรัฐ"], ["INTC", "Intel · สหรัฐ"], ["MU", "Micron · สหรัฐ"], ["ORCL", "Oracle · สหรัฐ"], ["CRM", "Salesforce · สหรัฐ"], ["ADBE", "Adobe · สหรัฐ"], ["PLTR", "Palantir · สหรัฐ"], ["COIN", "Coinbase · สหรัฐ"], ["UBER", "Uber · สหรัฐ"], ["DIS", "Disney · สหรัฐ"], ["JPM", "JPMorgan Chase · สหรัฐ"], ["BAC", "Bank of America · สหรัฐ"], ["GS", "Goldman Sachs · สหรัฐ"], ["V", "Visa · สหรัฐ"], ["MA", "Mastercard · สหรัฐ"], ["BRK-B", "Berkshire Hathaway · สหรัฐ"], ["KO", "Coca-Cola · สหรัฐ"], ["PEP", "PepsiCo · สหรัฐ"], ["MCD", "McDonald's · สหรัฐ"], ["NKE", "Nike · สหรัฐ"], ["WMT", "Walmart · สหรัฐ"], ["COST", "Costco · สหรัฐ"], ["XOM", "Exxon Mobil · สหรัฐ"], ["CVX", "Chevron · สหรัฐ"], ["JNJ", "Johnson & Johnson · สหรัฐ"], ["PFE", "Pfizer · สหรัฐ"], ["LLY", "Eli Lilly · สหรัฐ"], ["BA", "Boeing · สหรัฐ"], ["BABA", "Alibaba · สหรัฐ"], ["SPY", "S&P 500 ETF · สหรัฐ"], ["QQQ", "Nasdaq 100 ETF · สหรัฐ"], ["DIA", "Dow Jones ETF · สหรัฐ"], ["^GSPC", "S&P 500 · สหรัฐ"], ["^IXIC", "Nasdaq Composite · สหรัฐ"], ["^DJI", "Dow Jones · สหรัฐ"], ["^N225", "Nikkei 225 · สหรัฐ"], ["^HSI", "Hang Seng · สหรัฐ"], ["BTCUSDT", "Bitcoin · คริปโต"], ["ETHUSDT", "Ethereum · คริปโต"], ["BNBUSDT", "BNB · คริปโต"], ["SOLUSDT", "Solana · คริปโต"], ["XRPUSDT", "XRP · คริปโต"], ["DOGEUSDT", "Dogecoin · คริปโต"], ["ADAUSDT", "Cardano · คริปโต"], ["AVAXUSDT", "Avalanche · คริปโต"], ["LINKUSDT", "Chainlink · คริปโต"], ["DOTUSDT", "Polkadot · คริปโต"], ["LTCUSDT", "Litecoin · คริปโต"], ["TRXUSDT", "Tron · คริปโต"], ["SUIUSDT", "Sui · คริปโต"], ["TONUSDT", "Toncoin · คริปโต"], ["SHIBUSDT", "Shiba Inu · คริปโต"], ["PEPEUSDT", "Pepe · คริปโต"], ["OANDA:XAUUSD", "ทองคำ (Gold)"], ["OANDA:XAGUSD", "เงิน (Silver)"], ["FX:USDTHB", "ดอลลาร์สหรัฐ/บาท"], ["FX:EURTHB", "ยูโร/บาท"], ["FX:JPYTHB", "เยน/บาท"], ["FX:GBPTHB", "ปอนด์/บาท"], ["FX:CNYTHB", "หยวน/บาท"], ["FX:EURUSD", "ยูโร/ดอลลาร์"], ["FX:USDJPY", "ดอลลาร์/เยน"], ["FX:GBPUSD", "ปอนด์/ดอลลาร์"], ["CL=F", "น้ำมันดิบ WTI"], ["BZ=F", "น้ำมันดิบ Brent"]];
+const CATALOG = [["SET:SET", "ดัชนี SET · ตลาดหลักทรัพย์ไทย"], ["SET:ADVANC", "Advanced Info Service · หุ้นไทย"], ["SET:AOT", "Airports of Thailand · หุ้นไทย"], ["SET:AWC", "Asset World · หุ้นไทย"], ["SET:BANPU", "Banpu · หุ้นไทย"], ["SET:BBL", "Bangkok Bank · หุ้นไทย"], ["SET:BCH", "Bangkok Chain Hospital · หุ้นไทย"], ["SET:BCP", "Bangchak · หุ้นไทย"], ["SET:BCPG", "BCPG · หุ้นไทย"], ["SET:BDMS", "Bangkok Dusit Medical · หุ้นไทย"], ["SET:BEM", "Bangkok Expressway and Metro · หุ้นไทย"], ["SET:BGRIM", "B.Grimm Power · หุ้นไทย"], ["SET:BH", "Bumrungrad Hospital · หุ้นไทย"], ["SET:BJC", "Berli Jucker · หุ้นไทย"], ["SET:BLA", "Bangkok Life Assurance · หุ้นไทย"], ["SET:BTG", "Betagro · หุ้นไทย"], ["SET:BTS", "BTS Group · หุ้นไทย"], ["SET:CBG", "Carabao Group · หุ้นไทย"], ["SET:CENTEL", "Central Plaza Hotel · หุ้นไทย"], ["SET:CHG", "Chularat Hospital · หุ้นไทย"], ["SET:CK", "Ch. Karnchang · หุ้นไทย"], ["SET:CKP", "CK Power · หุ้นไทย"], ["SET:COM7", "Com7 · หุ้นไทย"], ["SET:CPALL", "CP All · หุ้นไทย"], ["SET:CPAXT", "CP Axtra · หุ้นไทย"], ["SET:CPF", "Charoen Pokphand Foods · หุ้นไทย"], ["SET:CPN", "Central Pattana · หุ้นไทย"], ["SET:CRC", "Central Retail · หุ้นไทย"], ["SET:DELTA", "Delta Electronics · หุ้นไทย"], ["SET:DOHOME", "Dohome · หุ้นไทย"], ["SET:EA", "Energy Absolute · หุ้นไทย"], ["SET:EGCO", "Electricity Generating · หุ้นไทย"], ["SET:ERW", "The Erawan Group · หุ้นไทย"], ["SET:GLOBAL", "Siam Global House · หุ้นไทย"], ["SET:GPSC", "Global Power Synergy · หุ้นไทย"], ["SET:GULF", "Gulf Development · หุ้นไทย"], ["SET:GUNKUL", "Gunkul Engineering · หุ้นไทย"], ["SET:HANA", "Hana Microelectronics · หุ้นไทย"], ["SET:HMPRO", "Home Product Center · หุ้นไทย"], ["SET:ICHI", "Ichitan · หุ้นไทย"], ["SET:IRPC", "IRPC · หุ้นไทย"], ["SET:ITC", "i-Tail · หุ้นไทย"], ["SET:IVL", "Indorama Ventures · หุ้นไทย"], ["SET:JAS", "Jasmine International · หุ้นไทย"], ["SET:JMART", "Jaymart · หุ้นไทย"], ["SET:JMT", "JMT Network · หุ้นไทย"], ["SET:KBANK", "Kasikornbank · หุ้นไทย"], ["SET:KCE", "KCE Electronics · หุ้นไทย"], ["SET:KKP", "Kiatnakin Phatra · หุ้นไทย"], ["SET:KTB", "Krung Thai Bank · หุ้นไทย"], ["SET:KTC", "Krungthai Card · หุ้นไทย"], ["SET:LH", "Land and Houses · หุ้นไทย"], ["SET:MEGA", "Mega Lifesciences · หุ้นไทย"], ["SET:MINT", "Minor International · หุ้นไทย"], ["SET:MTC", "Muangthai Capital · หุ้นไทย"], ["SET:OR", "PTT Oil and Retail · หุ้นไทย"], ["SET:OSP", "Osotspa · หุ้นไทย"], ["SET:PLANB", "Plan B Media · หุ้นไทย"], ["SET:PTT", "PTT · หุ้นไทย"], ["SET:PTTEP", "PTT Exploration and Production · หุ้นไทย"], ["SET:PTTGC", "PTT Global Chemical · หุ้นไทย"], ["SET:RATCH", "Ratch Group · หุ้นไทย"], ["SET:SAWAD", "Srisawad · หุ้นไทย"], ["SET:SCB", "SCB X · หุ้นไทย"], ["SET:SCC", "Siam Cement · หุ้นไทย"], ["SET:SCGP", "SCG Packaging · หุ้นไทย"], ["SET:SIRI", "Sansiri · หุ้นไทย"], ["SET:SJWD", "SCGJWD Logistics · หุ้นไทย"], ["SET:SPALI", "Supalai · หุ้นไทย"], ["SET:SPRC", "Star Petroleum Refining · หุ้นไทย"], ["SET:STA", "Sri Trang Agro · หุ้นไทย"], ["SET:STGT", "Sri Trang Gloves · หุ้นไทย"], ["SET:TCAP", "Thanachart Capital · หุ้นไทย"], ["SET:TFG", "Thaifoods Group · หุ้นไทย"], ["SET:TIDLOR", "Tidlor · หุ้นไทย"], ["SET:TISCO", "Tisco Financial · หุ้นไทย"], ["SET:TLI", "Thai Life Insurance · หุ้นไทย"], ["SET:TOA", "TOA Paint · หุ้นไทย"], ["SET:TOP", "Thai Oil · หุ้นไทย"], ["SET:TRUE", "True Corporation · หุ้นไทย"], ["SET:TTB", "TMBThanachart Bank · หุ้นไทย"], ["SET:TU", "Thai Union · หุ้นไทย"], ["SET:VGI", "VGI · หุ้นไทย"], ["SET:WHA", "WHA Corporation · หุ้นไทย"], ["SET:WHAUP", "WHA Utilities and Power · หุ้นไทย"], ["SET:AP", "AP Thailand · หุ้นไทย"], ["SET:AMATA", "Amata · หุ้นไทย"], ["SET:BAM", "Bangkok Commercial Asset Management · หุ้นไทย"], ["SET:BA", "Bangkok Airways · หุ้นไทย"], ["SET:AAV", "Asia Aviation · หุ้นไทย"], ["SET:M", "MK Restaurant · หุ้นไทย"], ["SET:MAJOR", "Major Cineplex · หุ้นไทย"], ["SET:ORI", "Origin Property · หุ้นไทย"], ["SET:QH", "Quality Houses · หุ้นไทย"], ["SET:PSH", "Pruksa Holding · หุ้นไทย"], ["SET:THG", "Thonburi Healthcare · หุ้นไทย"], ["SET:TQM", "TQM Alpha · หุ้นไทย"], ["SET:TTW", "TTW · หุ้นไทย"], ["SET:BEC", "BEC World · หุ้นไทย"], ["SET:AEONTS", "Aeon Thana Sinsap · หุ้นไทย"], ["SET:BAY", "Bank of Ayudhya · หุ้นไทย"], ["SET:TASCO", "Tipco Asphalt · หุ้นไทย"], ["SET:ITD", "Italian-Thai Development · หุ้นไทย"], ["SET:SISB", "SISB · หุ้นไทย"], ["SET:PR9", "Praram 9 Hospital · หุ้นไทย"], ["SET:RCL", "Regional Container Lines · หุ้นไทย"], ["SET:PSL", "Precious Shipping · หุ้นไทย"], ["SET:TTA", "Thoresen Thai · หุ้นไทย"], ["SET:THAI", "Thai Airways · หุ้นไทย"], ["SET:BBIK", "Bluebik · หุ้นไทย"], ["SET:BE8", "Beryl 8 Plus · หุ้นไทย"], ["SET:FORTH", "Forth Corporation · หุ้นไทย"], ["SET:SNNP", "Srinanaporn Marketing · หุ้นไทย"], ["SET:SAPPE", "Sappe · หุ้นไทย"], ["SET:NER", "North East Rubber · หุ้นไทย"], ["SET:TKN", "Taokaenoi · หุ้นไทย"], ["SET:XO", "Exotic Food · หุ้นไทย"], ["SET:AU", "After You · หุ้นไทย"], ["SET:PTG", "PTG Energy · หุ้นไทย"], ["SET:SPCG", "SPCG · หุ้นไทย"], ["SET:TPIPL", "TPI Polene · หุ้นไทย"], ["SET:TPIPP", "TPI Polene Power · หุ้นไทย"], ["SET:MASTER", "Master Style · หุ้นไทย"], ["SET:SAV", "Samart Aviation · หุ้นไทย"], ["SET:SINGER", "Singer Thailand · หุ้นไทย"], ["SET:RS", "RS · หุ้นไทย"], ["AAPL", "Apple · สหรัฐ"], ["MSFT", "Microsoft · สหรัฐ"], ["GOOGL", "Alphabet · สหรัฐ"], ["AMZN", "Amazon · สหรัฐ"], ["META", "Meta Platforms · สหรัฐ"], ["NVDA", "Nvidia · สหรัฐ"], ["TSLA", "Tesla · สหรัฐ"], ["NFLX", "Netflix · สหรัฐ"], ["SPCX", "SpaceX (Space X) · สหรัฐ"], ["AMD", "Advanced Micro Devices · สหรัฐ"], ["AVGO", "Broadcom · สหรัฐ"], ["TSM", "Taiwan Semiconductor · สหรัฐ"], ["INTC", "Intel · สหรัฐ"], ["MU", "Micron · สหรัฐ"], ["ORCL", "Oracle · สหรัฐ"], ["CRM", "Salesforce · สหรัฐ"], ["ADBE", "Adobe · สหรัฐ"], ["PLTR", "Palantir · สหรัฐ"], ["COIN", "Coinbase · สหรัฐ"], ["UBER", "Uber · สหรัฐ"], ["DIS", "Disney · สหรัฐ"], ["JPM", "JPMorgan Chase · สหรัฐ"], ["BAC", "Bank of America · สหรัฐ"], ["GS", "Goldman Sachs · สหรัฐ"], ["V", "Visa · สหรัฐ"], ["MA", "Mastercard · สหรัฐ"], ["BRK-B", "Berkshire Hathaway · สหรัฐ"], ["KO", "Coca-Cola · สหรัฐ"], ["PEP", "PepsiCo · สหรัฐ"], ["MCD", "McDonald's · สหรัฐ"], ["NKE", "Nike · สหรัฐ"], ["WMT", "Walmart · สหรัฐ"], ["COST", "Costco · สหรัฐ"], ["XOM", "Exxon Mobil · สหรัฐ"], ["CVX", "Chevron · สหรัฐ"], ["JNJ", "Johnson & Johnson · สหรัฐ"], ["PFE", "Pfizer · สหรัฐ"], ["LLY", "Eli Lilly · สหรัฐ"], ["BA", "Boeing · สหรัฐ"], ["BABA", "Alibaba · สหรัฐ"], ["SPY", "S&P 500 ETF · สหรัฐ"], ["QQQ", "Nasdaq 100 ETF · สหรัฐ"], ["DIA", "Dow Jones ETF · สหรัฐ"], ["^GSPC", "S&P 500 · สหรัฐ"], ["^IXIC", "Nasdaq Composite · สหรัฐ"], ["^DJI", "Dow Jones · สหรัฐ"], ["^N225", "Nikkei 225 · สหรัฐ"], ["^HSI", "Hang Seng · สหรัฐ"], ["BTCUSDT", "Bitcoin · คริปโต"], ["ETHUSDT", "Ethereum · คริปโต"], ["BNBUSDT", "BNB · คริปโต"], ["SOLUSDT", "Solana · คริปโต"], ["XRPUSDT", "XRP · คริปโต"], ["DOGEUSDT", "Dogecoin · คริปโต"], ["ADAUSDT", "Cardano · คริปโต"], ["AVAXUSDT", "Avalanche · คริปโต"], ["LINKUSDT", "Chainlink · คริปโต"], ["DOTUSDT", "Polkadot · คริปโต"], ["LTCUSDT", "Litecoin · คริปโต"], ["TRXUSDT", "Tron · คริปโต"], ["SUIUSDT", "Sui · คริปโต"], ["TONUSDT", "Toncoin · คริปโต"], ["SHIBUSDT", "Shiba Inu · คริปโต"], ["PEPEUSDT", "Pepe · คริปโต"], ["OANDA:XAUUSD", "ทองคำ (Gold)"], ["OANDA:XAGUSD", "เงิน (Silver)"], ["FX:USDTHB", "ดอลลาร์สหรัฐ/บาท"], ["FX:EURTHB", "ยูโร/บาท"], ["FX:JPYTHB", "เยน/บาท"], ["FX:GBPTHB", "ปอนด์/บาท"], ["FX:CNYTHB", "หยวน/บาท"], ["FX:EURUSD", "ยูโร/ดอลลาร์"], ["FX:USDJPY", "ดอลลาร์/เยน"], ["FX:GBPUSD", "ปอนด์/ดอลลาร์"], ["CL=F", "น้ำมันดิบ WTI"], ["BZ=F", "น้ำมันดิบ Brent"]];
 const KEY = "stock-wall-v2";
 const TZ_SHIFT = -new Date().getTimezoneOffset() * 60;   // แสดงเวลาตามเครื่องผู้ใช้
 const BINANCE_REST = "https://data-api.binance.vision/api/v3";
@@ -272,16 +275,18 @@ const shortName = n => n.replace(/\s+(PUBLIC COMPANY LIMITED|PUBLIC CO\.?,? ?LTD
 fetch("catalog.json").then(r => r.ok ? r.json() : null).then(d => {
   if (!d) return;
   (d.th || []).forEach(([t, n, m]) => { THAI.add(t); addSearch("SET:" + t, shortName(n) + " · หุ้นไทย " + m); });
-  (d.us || []).forEach(([t, n, x]) => { KNOWN.add(t); addSearch(t, shortName(n) + " · " + x); });
+  (d.us || []).forEach(([t, n, x]) => addSearch(t, shortName(n) + " · " + x));
 }).catch(() => {});
 fetch(BINANCE_REST + "/ticker/price").then(r => r.ok ? r.json() : []).then(list => {
   list.forEach(x => { if (/USDT$/.test(x.symbol)) addSearch(x.symbol, x.symbol.slice(0, -4) + " · คริปโต Binance"); });
 }).catch(() => {});
-// พิมพ์ชื่อย่อหุ้นไทยเฉยๆ (เช่น GUNKUL) ให้เติม SET: ให้เอง ยกเว้นชื่อที่ซ้ำกับหุ้นสหรัฐในรายการ
+// พิมพ์ชื่อย่อเฉยๆ แล้วกด Enter: เดาตลาดให้ โดยหุ้นไทยมาก่อนหุ้นสหรัฐที่ชื่อซ้ำกัน
 function normalize(v) {
   v = v.trim().toUpperCase();
   if (v.endsWith(".BK") && !v.startsWith("^")) return "SET:" + v.slice(0, -3);
-  if (!v.includes(":") && THAI.has(v) && !KNOWN.has(v)) return "SET:" + v;
+  if (v.includes(":") || KNOWN.has(v)) return v;          // ระบุตลาดมาแล้ว หรือเป็นตัวดังในรายการหลัก (เช่น AAPL, BA)
+  if (KNOWN.has(v + "USDT")) return v + "USDT";           // BTC, ETH ฯลฯ
+  if (THAI.has(v)) return "SET:" + v;                     // ชื่อย่อที่มีในตลาดไทย ให้ถือเป็นหุ้นไทยก่อน
   return v;
 }
 // รายการตัวเลือกใต้ช่องพิมพ์ชื่อหุ้น: ชื่อย่อที่ขึ้นต้นตรงกันมาก่อน แล้วตามด้วยชื่อบริษัท
@@ -585,7 +590,10 @@ async function loadYahoo(seq) {
   const list = cells.filter(c => c.info.src === "yahoo");
   if (!list.length) return;
   const api = apiUrl();
-  if (!api) return loadStatic(seq, list);
+  if (!api) {
+    list.forEach(c => showMsg(c, 'หุ้นตัวนี้ต้องตั้งค่าตัวดึงราคาก่อน (ฟรี ทำครั้งเดียว)<br><button type="button" class="open-settings">เปิดหน้าตั้งค่า</button>'));
+    return;
+  }
   const codes = [...new Set(list.map(c => c.info.code))];
   let data;
   try {
@@ -626,35 +634,6 @@ async function loadYahoo(seq) {
     c.meta = { name: d.name, prev: d.prev, cur: d.cur };
     showMsg(c, ""); paint(c);
   }
-}
-
-// ไม่ได้ตั้ง Apps Script: อ่านไฟล์ราคาที่ GitHub Actions ดึงไว้เป็นรอบๆ (ตามรายชื่อใน symbols.txt)
-const safeName = code => code.replace(/[^A-Za-z0-9.\-]/g, "_");
-async function loadStatic(seq, list) {
-  const base = (CONFIG.data || "").replace(/\/$/, "");
-  const iv = YAHOO_IV[state.interval];
-  if (!base) { list.forEach(c => showMsg(c, 'หุ้นตัวนี้ต้องตั้งค่าตัวดึงราคาก่อน (ฟรี ทำครั้งเดียว)<br><button type="button" class="open-settings">เปิดหน้าตั้งค่า</button>')); return; }
-  if (iv === "1m") { list.forEach(c => { c.bars = []; showMsg(c, "ช่วง 1 นาทีมีเฉพาะคริปโต<br>หุ้นเลือกได้ตั้งแต่ 5 นาทีขึ้นไป"); }); return; }
-  let failed = 0;
-  await Promise.all([...new Set(list.map(c => c.info.code))].map(async code => {
-    const mine = list.filter(c => c.info.code === code);
-    try {
-      const r = await fetch(base + "/" + iv + "/" + encodeURIComponent(safeName(code)) + ".json");
-      if (r.status === 404) {
-        if (seq === loadSeq) mine.forEach(c => showMsg(c, "ยังไม่มีราคาของ " + code.replace(/[<&]/g, "") + "<br><small>เพิ่มชื่อนี้ในไฟล์ symbols.txt บน GitHub แล้วรอราว 10 นาที</small>"));
-        return;
-      }
-      if (!r.ok) throw new Error("HTTP " + r.status);
-      const d = await r.json();
-      if (seq !== loadSeq) return;
-      const bars = d.t.map((t, k) => ({ time: t + TZ_SHIFT, open: d.o[k], high: d.h[k], low: d.l[k], close: d.c[k], volume: d.v[k] }));
-      mine.forEach(c => { c.bars = bars.slice(); c.meta = { name: d.name, prev: d.prev, cur: d.cur }; showMsg(c, ""); paint(c); });
-    } catch (err) {
-      failed++;
-      if (seq === loadSeq) mine.forEach(c => { if (!c.bars.length) showMsg(c, "ดึงราคาไม่สำเร็จ<br><small>" + String(err.message).replace(/[<&]/g, "") + "</small>"); });
-    }
-  }));
-  if (failed) throw new Error("static");
 }
 
 async function loadBinance(seq) {
@@ -711,7 +690,7 @@ async function loadAll() {
 }
 async function pollYahoo() {
   const seq = loadSeq;
-  if (!document.hidden && (apiUrl() || CONFIG.data)) {
+  if (!document.hidden && apiUrl()) {
     let ok = true;
     await loadYahoo(seq).catch(() => { ok = false; });
     if (seq !== loadSeq) return;

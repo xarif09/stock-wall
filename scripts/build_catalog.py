@@ -49,7 +49,7 @@ def thai():
         for tr in re.findall(r"<tr[^>]*>(.*?)</tr>", page, flags=re.S | re.I):
             cells = [html.unescape(re.sub(r"<[^>]+>", "", c)).strip() for c in re.findall(r"<td[^>]*>(.*?)</td>", tr, flags=re.S | re.I)]
             if len(cells) >= 3 and re.fullmatch(r"[A-Z0-9&\-]{1,10}", cells[0]) and cells[2] in ("SET", "mai"):
-                out.append([cells[0], cells[1], cells[2]])
+                out.append([cells[0], cells[1], cells[2], cells[3] if len(cells) > 4 else "", cells[4] if len(cells) > 4 else ""])
         if len(out) > 300:
             return out
         print(f"thai source 1: only {len(out)} rows")
@@ -58,7 +58,7 @@ def thai():
     # แหล่งที่ 2: ข้อมูลรายชื่อหลักทรัพย์ที่หน้าเว็บตลาดหลักทรัพย์ฯ ใช้
     try:
         d = json.loads(get("https://www.set.or.th/api/set/stock/list"))
-        out = [[x["symbol"], x.get("nameEN") or x.get("nameTH") or "", x.get("market", "")]
+        out = [[x["symbol"], x.get("nameEN") or x.get("nameTH") or "", x.get("market", ""), x.get("industry", ""), x.get("sector", "")]
                for x in d.get("securitySymbols", []) if x.get("securityType") in (None, "S")]
         if len(out) > 300:
             return out
