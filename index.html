@@ -95,6 +95,22 @@
   .msg { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; text-align: center; padding: 14px;
          color: var(--muted); font-size: 13px; line-height: 1.6; background: var(--panel); }
   .msg[hidden] { display: none; }
+  .detail { position: absolute; inset: 0; z-index: 5; overflow: auto; background: var(--panel); padding: 8px 10px 14px; font-size: 12.5px; line-height: 1.5; }
+  .detail[hidden] { display: none; }
+  .detail h4 { margin: 10px 0 4px; padding: 2px 6px; font-size: 12px; font-weight: 600; background: color-mix(in srgb, var(--line) 60%, transparent); border-radius: 3px; }
+  .detail .kv { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 1px 14px; }
+  .detail .kv div { display: flex; justify-content: space-between; gap: 8px; }
+  .detail .kv span, .detail .note, .detail th { color: var(--muted); font-weight: 400; }
+  .detail b, .detail td { font-family: var(--mono); font-weight: 500; font-variant-numeric: tabular-nums; }
+  .detail table { width: 100%; border-collapse: collapse; }
+  .detail td, .detail th { text-align: right; padding: 1px 4px; }
+  .detail td:first-child, .detail th:first-child { text-align: left; }
+  .detail .up { color: var(--up); } .detail .down { color: var(--down); }
+  .detail .vbp { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 8px; align-items: center; }
+  .detail .vbp .bar { display: flex; height: 10px; } .detail .vbp i { display: block; height: 100%; }
+  .detail .vbp .bu { background: var(--up); } .detail .vbp .bd { background: var(--down); }
+  .detail .note { font-size: 11.5px; margin-top: 8px; }
+  .cell-head button.on { color: var(--accent, var(--text)); border-color: var(--line); }
   .msg button { margin-top: 6px; }
   #grid.solo { grid-template-columns: 1fr !important; grid-template-rows: 1fr !important; }
   #grid.solo .cell:not(.max) { display: none; }
@@ -134,6 +150,7 @@
   <div class="group tools">
   <span id="status"></span>
   <span id="clock" title="เวลาเครื่องนี้"></span>
+  <button id="btn-detail" type="button" title="สลับทุกช่องในหน้านี้ระหว่างกราฟกับรายละเอียด">รายละเอียด</button>
   <button id="btn-symbols" type="button">แก้กระดานของฉัน</button>
   <button id="btn-settings" type="button">⚙ ตั้งค่า</button>
   <button id="btn-theme" type="button">สว่าง/มืด</button>
@@ -508,8 +525,8 @@ const fmtVol = v => v >= 1e9 ? (v / 1e9).toFixed(2) + "B" : v >= 1e6 ? (v / 1e6)
 function makeCell(i, idx) {
   const el = document.createElement("section"); el.className = "cell";
   el.innerHTML = '<div class="cell-head"><input aria-label="ชื่อหุ้นช่องที่ ' + (i + 1) + '" title="พิมพ์ชื่อย่อหรือชื่อบริษัท แล้วเลือกจากรายการ หรือกด Enter" id="sym-' + i + '" spellcheck="false" autocomplete="off" placeholder="ค้นหาหุ้น">' +
-    '<span class="name"></span><span class="price"></span><span class="cur"></span><span class="chg"></span><button type="button" class="star" title="เพิ่ม/เอาออกจากรายการโปรด">☆</button><button type="button" class="max-btn" title="ขยาย/ย่อกราฟนี้">⤢</button></div>' +
-    '<div class="chart"><div class="legend"></div><div class="msg"></div></div>';
+    '<span class="name"></span><span class="price"></span><span class="cur"></span><span class="chg"></span><button type="button" class="info-btn" title="สลับระหว่างกราฟกับรายละเอียดของตัวนี้">ⓘ</button><button type="button" class="star" title="เพิ่ม/เอาออกจากรายการโปรด">☆</button><button type="button" class="max-btn" title="ขยาย/ย่อกราฟนี้">⤢</button></div>' +
+    '<div class="chart"><div class="legend"></div><div class="msg"></div><div class="detail" hidden></div></div>';
   const cell = { i, idx, el, input: el.querySelector("input"), nameEl: el.querySelector(".name"), priceEl: el.querySelector(".price"), curEl: el.querySelector(".cur"),
     chgEl: el.querySelector(".chg"), box: el.querySelector(".chart"), legend: el.querySelector(".legend"), msg: el.querySelector(".msg"),
     bars: [], meta: {}, chart: null, s: {}, fitted: false, info: resolve(curList[idx]), calc: {} };
@@ -527,6 +544,7 @@ function makeCell(i, idx) {
     if (v !== curList[idx]) {
       curList[idx] = v; save(); drawStar(); cell.info = resolve(v); cell.bars = []; cell.meta = {}; cell.fitted = false; clearHead(cell); showMsg(cell, "กำลังโหลด…");
       buildChart(cell); loadAll();
+      if (!cell.detail.hidden) drawDetail(cell);
     }
   };
   const choose = code => { cell.input.value = code; apply(); cell.input.blur(); };
@@ -547,6 +565,9 @@ function makeCell(i, idx) {
     save(); renderSide();
     if (state.view.t === "fav") render(); else cells.forEach(c => c.drawStar());
   });
+  cell.detail = el.querySelector(".detail"); cell.infoBtn = el.querySelector(".info-btn");
+  cell.infoBtn.addEventListener("click", () => setDetail(cell, cell.detail.hidden));
+  if (detailOpen.has(curList[idx])) setDetail(cell, true, true);
   el.querySelector(".max-btn").addEventListener("click", () => {
     const on = !el.classList.contains("max");
     cells.forEach(c => c.el.classList.remove("max"));
@@ -555,6 +576,98 @@ function makeCell(i, idx) {
   return cell;
 }
 
+/* ---------- หน้ารายละเอียดของแต่ละตัว (สลับกับกราฟ) ---------- */
+const detailOpen = new Set(Array.isArray(state.details) ? state.details : []);
+const detailCache = new Map();
+function setDetail(cell, on, quiet) {
+  cell.detail.hidden = !on; cell.infoBtn.classList.toggle("on", on);
+  const sym = curList[cell.idx];
+  if (on) detailOpen.add(sym); else detailOpen.delete(sym);
+  if (!quiet) { state.details = [...detailOpen]; save(); }
+  if (on) drawDetail(cell);
+}
+async function fetchBars(info, iv) {
+  if (info.src === "binance") {
+    const r = await fetch(BINANCE_REST + "/klines?symbol=" + info.code + "&interval=" + iv + "&limit=500");
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return { meta: { cur: "USDT" }, bars: (await r.json()).map(k => ({ time: k[0] / 1000 + TZ_SHIFT, open: +k[1], high: +k[2], low: +k[3], close: +k[4], volume: +k[5] })) };
+  }
+  const api = apiUrl(); if (!api) throw new Error("ยังไม่ได้ตั้งค่าตัวดึงราคา");
+  const r = await fetch(api + (api.includes("?") ? "&" : "?") + "i=" + YAHOO_IV[iv] + "&s=" + encodeURIComponent(info.code));
+  const d = (await r.json())[info.code];
+  if (!d || d.error || !d.t || !d.t.length) throw new Error("ไม่มีข้อมูล");
+  return { meta: { name: d.name, cur: d.cur }, bars: d.t.map((t, k) => ({ time: t + TZ_SHIFT, open: d.o[k], high: d.h[k], low: d.l[k], close: d.c[k], volume: d.v[k] })).filter(b => b.close != null) };
+}
+// ช่วงราคาของตลาดหุ้นไทย ใช้คำนวณ Ceiling / Floor (±30% ของราคาปิดก่อนหน้า)
+const setTick = p => p < 2 ? 0.01 : p < 5 ? 0.02 : p < 10 ? 0.05 : p < 25 ? 0.1 : p < 100 ? 0.25 : p < 200 ? 0.5 : p < 400 ? 1 : 2;
+const dayKey = t => Math.floor(t / 86400);
+const dmy = t => { const d = new Date(t * 1000); return String(d.getUTCDate()).padStart(2, "0") + "/" + String(d.getUTCMonth() + 1).padStart(2, "0") + "/" + d.getUTCFullYear(); };
+async function drawDetail(cell) {
+  const sym = curList[cell.idx], info = cell.info, box = cell.detail;
+  let hit = detailCache.get(sym);
+  if (!hit || Date.now() - hit.at > 60000) {
+    if (!hit) box.innerHTML = '<div class="note">กำลังโหลดรายละเอียด…</div>';
+    const [d, m, ob] = await Promise.allSettled([fetchBars(info, "1d"), fetchBars(info, "5m"),
+      info.src === "binance" ? fetch(BINANCE_REST + "/depth?symbol=" + info.code + "&limit=10").then(r => r.json()) : Promise.resolve(null)]);
+    hit = { at: Date.now(), day: d.status === "fulfilled" ? d.value : null, min: m.status === "fulfilled" ? m.value : null,
+      book: ob.status === "fulfilled" ? ob.value : null, err: d.status === "rejected" ? d.reason.message : "" };
+    detailCache.set(sym, hit);
+  }
+  if (curList[cell.idx] !== sym || box.hidden) return;
+  if (!hit.day || !hit.day.bars.length) { box.innerHTML = '<div class="note">โหลดรายละเอียดไม่ได้: ' + String(hit.err || "ไม่มีข้อมูล").replace(/[<&]/g, "") + "</div>"; return; }
+  const D = hit.day.bars, last = D[D.length - 1], prev = D.length > 1 ? D[D.length - 2].close : null;
+  const pr = precisionFor(info, last.close), f = x => fmt(x, pr), cls = x => x > 0 ? "up" : x < 0 ? "down" : "";
+  const sign = (x, d) => (x > 0 ? "+" : "") + fmt(x, d);
+  const cur = hit.day.meta.cur === "THB" ? "บาท" : (hit.day.meta.cur || "");
+  const thai = info.src === "yahoo" && /\.BK$/.test(info.code) && !info.code.startsWith("^");
+  const M = hit.min ? hit.min.bars.filter(b => dayKey(b.time) === dayKey(hit.min.bars[hit.min.bars.length - 1].time) && b.volume > 0) : [];
+  let val = 0, vol = 0; for (const b of M) { val += (b.high + b.low + b.close) / 3 * b.volume; vol += b.volume; }
+  const avg = vol && dayKey(M[0].time) === dayKey(last.time) ? val / vol : (last.high + last.low + last.close) / 3;
+  const kv = (k, v, c) => "<div><span>" + k + '</span><b class="' + (c || "") + '">' + v + "</b></div>";
+  const chg = prev != null ? last.close - prev : null;
+  let h = '<div class="kv">' + kv("ล่าสุด", f(last.close) + " " + cur, cls(chg)) +
+    (chg != null ? kv("เปลี่ยนแปลง", sign(chg, pr) + " (" + sign(chg / prev * 100, 2) + "%)", cls(chg)) : "") +
+    kv("ปริมาณ", fmt(last.volume, 0)) + kv("มูลค่า (ประมาณ)", fmtVol(avg * last.volume)) +
+    kv("เปิด", f(last.open), prev != null ? cls(last.open - prev) : "") + kv("ปิดก่อนหน้า", prev != null ? f(prev) : "–") +
+    kv("สูงสุด", f(last.high), prev != null ? cls(last.high - prev) : "") + kv("ต่ำสุด", f(last.low), prev != null ? cls(last.low - prev) : "") +
+    kv("เฉลี่ย (ประมาณ)", f(avg), prev != null ? cls(avg - prev) : "");
+  if (thai && prev != null) {
+    const up = prev * 1.3, dn = prev * 0.7, tu = setTick(up), td = setTick(dn);
+    h += kv("Ceiling", f(Math.floor(up / tu + 1e-9) * tu), "up") + kv("Floor", f(Math.ceil(dn / td - 1e-9) * td), "down");
+  }
+  const yr = D.slice(-252); h += kv("สูงสุด 1 ปี", f(Math.max(...yr.map(b => b.high)))) + kv("ต่ำสุด 1 ปี", f(Math.min(...yr.map(b => b.low)))) + "</div>";
+  if (hit.book && hit.book.bids && hit.book.asks) {
+    h += "<h4>Bid / Offer</h4><table><tr><th>ปริมาณ</th><th>Bid</th><th>Offer</th><th>ปริมาณ</th></tr>";
+    for (let k = 0; k < 10; k++) { const b = hit.book.bids[k], a = hit.book.asks[k]; if (!b && !a) break;
+      h += "<tr><td>" + (b ? +b[1] : "") + '</td><td class="up">' + (b ? f(+b[0]) : "") + '</td><td class="down">' + (a ? f(+a[0]) : "") + "</td><td>" + (a ? +a[1] : "") + "</td></tr>"; }
+    h += "</table>";
+  }
+  if (M.length > 1) {   // ปริมาณตามระดับราคา: ประมาณจากแท่ง 5 นาทีของวันล่าสุด แท่งขึ้นนับเป็นฝั่งซื้อ แท่งลงเป็นฝั่งขาย
+    const lo = Math.min(...M.map(b => b.low)), hi = Math.max(...M.map(b => b.high));
+    let step = thai ? setTick(lo) : (hi - lo) / 10 || 1; while ((hi - lo) / step > 12) step *= 2;
+    const bk = new Map();
+    for (const b of M) { const k = Math.floor(((b.high + b.low + b.close) / 3 - lo) / step + 1e-9); const o = bk.get(k) || [0, 0]; o[b.close >= b.open ? 0 : 1] += b.volume; bk.set(k, o); }
+    const mx = Math.max(...[...bk.values()].map(o => o[0] + o[1]));
+    h += '<h4>ปริมาณตามระดับราคา (วันล่าสุด ' + dmy(M[0].time) + ')</h4><div class="vbp">';
+    for (const [k, o] of [...bk].sort((a, b) => b[0] - a[0]))
+      h += "<b>" + f(lo + k * step) + '</b><div class="bar"><i class="bu" style="width:' + (o[0] / mx * 100).toFixed(1) + '%"></i><i class="bd" style="width:' + (o[1] / mx * 100).toFixed(1) + '%"></i></div><b>' + fmtVol(o[0] + o[1]) + "</b>";
+    h += "</div>";
+    const bu = [...bk.values()].reduce((a, o) => a + o[0], 0), tot = bu + [...bk.values()].reduce((a, o) => a + o[1], 0);
+    if (tot) h += '<div class="kv" style="margin-top:4px">' + kv("แท่งขึ้น", (bu / tot * 100).toFixed(0) + "%", "up") + kv("แท่งลง", (100 - bu / tot * 100).toFixed(0) + "%", "down") + "</div>";
+  }
+  h += "<h4>ย้อนหลังรายวัน</h4><table><tr><th>วันที่</th><th>ปิด</th><th>เปลี่ยน</th><th>ปริมาณ</th></tr>";
+  for (let k = D.length - 1; k >= Math.max(1, D.length - 10); k--) { const c = D[k].close - D[k - 1].close;
+    h += "<tr><td>" + dmy(D[k].time) + "</td><td>" + f(D[k].close) + '</td><td class="' + cls(c) + '">' + sign(c, pr) + "</td><td>" + fmt(D[k].volume, 0) + "</td></tr>"; }
+  h += "</table>";
+  const C = D.map(b => b.close), n = C.length - 1, r = rsi(C)[n], e20 = ema(C, 20)[n], e50 = ema(C, 50)[n], e200 = ema(C, 200)[n];
+  const side = e => e == null ? "–" : f(e) + (last.close >= e ? " ▲" : " ▼");
+  h += '<h4>สัญญาณรายวัน</h4><div class="kv">' + kv("RSI 14", r == null ? "–" : r.toFixed(1) + (r >= 70 ? " ซื้อมาก" : r <= 30 ? " ขายมาก" : "")) +
+    kv("EMA 20", side(e20), e20 == null ? "" : cls(last.close - e20)) + kv("EMA 50", side(e50), e50 == null ? "" : cls(last.close - e50)) + kv("EMA 200", side(e200), e200 == null ? "" : cls(last.close - e200)) + "</div>";
+  h += '<div class="note">' + (info.src === "binance" ? "ข้อมูลจาก Binance" : "ข้อมูลจาก Yahoo Finance" + (thai ? " ช้ากว่าตลาดจริงราว 15 นาที" : "") +
+    " · Bid/Offer และรายการซื้อขายทีละรายการ ไม่มีในแหล่งข้อมูลฟรี") + " · มูลค่า ราคาเฉลี่ย และปริมาณตามระดับราคา เป็นค่าประมาณจากแท่ง 5 นาที</div>";
+  box.innerHTML = h;
+}
+setInterval(() => { if (!document.hidden) cells.forEach(c => { if (!c.detail.hidden) drawDetail(c); }); }, 60000);
 function showMsg(cell, html) { cell.msg.hidden = !html; cell.msg.innerHTML = html || ""; }
 
 function buildChart(cell) {
@@ -901,6 +1014,7 @@ addButtons("intervals", INTERVALS, { setup: (b, [v, t]) => { b.dataset.v = v; b.
 addButtons("indicators", INDICATORS, { setup: (b, [v, t]) => { b.dataset.v = v; b.textContent = t; },
   run: ([v]) => { state.ind[v] = !state.ind[v]; save(); restyle(); } });
 $("style").addEventListener("change", e => { state.style = e.target.value; save(); restyle(); });
+$("btn-detail").addEventListener("click", () => { const on = cells.some(c => c.detail.hidden); cells.forEach(c => setDetail(c, on, true)); state.details = [...detailOpen]; save(); });
 $("btn-theme").addEventListener("click", () => { state.theme = state.theme === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = state.theme; save(); restyle(); });
 $("btn-full").addEventListener("click", () => { const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); if (p && p.catch) p.catch(() => {}); });
 
