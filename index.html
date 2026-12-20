@@ -39,7 +39,25 @@
   button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #111; font-weight: 600; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-  #grid { flex: 1; min-height: 0; display: grid; gap: 4px; padding: 4px; }
+  .main { flex: 1; min-height: 0; display: flex; }
+  #side { width: 232px; flex: none; overflow-y: auto; background: var(--panel); border-right: 1px solid var(--line);
+          padding: 8px 6px; display: flex; flex-direction: column; gap: 2px; }
+  #side[hidden] { display: none; }
+  #side .item { display: flex; justify-content: space-between; align-items: center; gap: 6px; width: 100%; text-align: left;
+          border-color: transparent; background: transparent; padding: 5px 8px; }
+  #side .item:hover { border-color: var(--line); }
+  #side .item .count { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  #side .item[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #111; font-weight: 600; }
+  #side .item[aria-pressed="true"] .count { color: #111; }
+  #side details > summary { cursor: pointer; padding: 6px 8px; font-weight: 600; font-size: 13px; color: var(--muted); }
+  #side details .item { padding-left: 24px; }
+  #side .side-foot { margin-top: auto; padding-top: 8px; }
+  #side .side-foot button { width: 100%; }
+  #grid { flex: 1; min-width: 0; min-height: 0; display: grid; gap: 4px; padding: 4px; }
+  #grid .empty { grid-column: 1 / -1; grid-row: 1 / -1; display: grid; place-items: center; text-align: center; color: var(--muted); line-height: 1.7; padding: 20px; }
+  .cell-head .star.on { color: var(--accent); }
+  .cell-head input[readonly] { cursor: default; }
+  @media (max-width: 700px) { #side { position: absolute; z-index: 10; top: 0; bottom: 0; box-shadow: 0 0 30px rgba(0,0,0,.5); } .main { position: relative; } }
   .cell { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--panel);
           border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
   .cell-head { display: flex; align-items: center; gap: 6px; padding: 2px 4px; border-bottom: 1px solid var(--line); white-space: nowrap; }
@@ -83,6 +101,7 @@
 </head>
 <body>
 <header>
+  <button id="btn-side" type="button" title="แสดง/ซ่อนเมนูกลุ่ม">☰ กลุ่ม</button>
   <h1><span>▮</span> กระดานกราฟหุ้น</h1>
   <div class="group" id="layouts" role="group" aria-label="จำนวนกราฟ"><span class="label">จัดจอ</span></div>
   <div class="group" id="intervals" role="group" aria-label="ช่วงเวลา"><span class="label">ช่วงเวลา</span></div>
@@ -94,13 +113,16 @@
   <div class="spacer"></div>
   <span id="status"></span>
   <span id="clock" title="เวลาเครื่องนี้"></span>
-  <button id="btn-symbols" type="button">รายชื่อหุ้น</button>
+  <button id="btn-symbols" type="button">แก้กระดานของฉัน</button>
   <button id="btn-settings" type="button">ตั้งค่า</button>
   <button id="btn-theme" type="button">สว่าง/มืด</button>
   <button id="btn-full" type="button">เต็มจอ</button>
 </header>
 
-<main id="grid"></main>
+<div class="main">
+  <aside id="side" aria-label="กลุ่มหุ้น"></aside>
+  <main id="grid"></main>
+</div>
 
 <dialog id="dlg-symbols">
   <h2>รายชื่อหุ้น</h2>
@@ -110,6 +132,17 @@
   <div class="dlg-actions">
     <button type="button" data-close>ยกเลิก</button>
     <button id="symbols-save" type="button" class="primary">บันทึก</button>
+  </div>
+</dialog>
+
+<dialog id="dlg-groups">
+  <h2>แก้กลุ่มและกลุ่มย่อย</h2>
+  <p>ขึ้นบรรทัดด้วย <code>#</code> คือกลุ่ม, <code>##</code> คือกลุ่มย่อย, บรรทัดอื่นคือชื่อหุ้น (บรรทัดละ 1 ตัว หรือคั่นด้วยจุลภาค)</p>
+  <textarea id="groups-text" spellcheck="false" aria-label="กลุ่มและกลุ่มย่อย" style="height:340px"></textarea>
+  <div class="dlg-actions">
+    <button id="groups-reset" type="button" style="margin-right:auto">คืนค่าเริ่มต้น</button>
+    <button type="button" data-close>ยกเลิก</button>
+    <button id="groups-save" type="button" class="primary">บันทึก</button>
   </div>
 </dialog>
 
@@ -145,6 +178,29 @@ const INDICATORS = [["vol","Vol"],["ema20","EMA20"],["ema50","EMA50"],["ema200",
 const IND_COLOR = { ema20: "#f2a900", ema50: "#4c9bf5", ema200: "#c678dd", bb: "#7f8ea3", rsi: "#b58cf0", macd: "#4c9bf5", signal: "#f08a4b" };
 const DEFAULT_SYMBOLS = ["SET:SET","SET:PTT","SET:AOT","SET:KBANK","AAPL","NVDA","OANDA:XAUUSD","FX:USDTHB","BTCUSDT",
   "SET:CPALL","SET:ADVANC","SET:DELTA","SET:GULF","SET:SCB","SET:BDMS","SET:PTTEP","TSLA","MSFT","GOOGL","AMZN","META","SPY","ETHUSDT","SOLUSDT"];
+const DEFAULT_GROUPS = [
+  { name: "หุ้นไทย", subs: [
+    { name: "ดัชนีและตัวใหญ่", symbols: ["SET:SET","SET:PTT","SET:AOT","SET:DELTA","SET:ADVANC","SET:CPALL","SET:KBANK","SET:GULF","SET:BDMS"] },
+    { name: "ธนาคาร", symbols: ["SET:KBANK","SET:SCB","SET:BBL","SET:KTB","SET:TTB","SET:TISCO"] },
+    { name: "พลังงาน", symbols: ["SET:PTT","SET:PTTEP","SET:GULF","SET:GPSC","SET:TOP","SET:BGRIM"] },
+    { name: "ค้าปลีก", symbols: ["SET:CPALL","SET:CRC","SET:HMPRO","SET:BJC","SET:CPAXT","SET:COM7"] },
+    { name: "สื่อสารและอิเล็กทรอนิกส์", symbols: ["SET:ADVANC","SET:TRUE","SET:DELTA","SET:KCE","SET:HANA"] },
+    { name: "โรงพยาบาล", symbols: ["SET:BDMS","SET:BH","SET:BCH","SET:CHG"] },
+    { name: "อสังหาและนิคม", symbols: ["SET:CPN","SET:LH","SET:AP","SET:SIRI","SET:WHA","SET:AMATA"] },
+    { name: "ขนส่งและท่องเที่ยว", symbols: ["SET:AOT","SET:BEM","SET:BTS","SET:MINT","SET:CENTEL","SET:ERW"] },
+    { name: "อาหารและเครื่องดื่ม", symbols: ["SET:CPF","SET:TU","SET:CBG","SET:OSP","SET:ITC"] } ] },
+  { name: "หุ้นสหรัฐ", subs: [
+    { name: "เทคโนโลยีตัวใหญ่", symbols: ["AAPL","MSFT","GOOGL","AMZN","META","NVDA","TSLA","NFLX"] },
+    { name: "ชิป", symbols: ["NVDA","AMD","AVGO","TSM","INTC","MU"] },
+    { name: "การเงิน", symbols: ["JPM","BAC","GS","V","MA","BRK-B"] },
+    { name: "ดัชนีและ ETF", symbols: ["^GSPC","^IXIC","^DJI","SPY","QQQ","DIA"] } ] },
+  { name: "คริปโต", subs: [
+    { name: "เหรียญหลัก", symbols: ["BTCUSDT","ETHUSDT","BNBUSDT","SOLUSDT","XRPUSDT","DOGEUSDT"] },
+    { name: "เหรียญอื่น", symbols: ["ADAUSDT","AVAXUSDT","LINKUSDT","DOTUSDT","LTCUSDT","TRXUSDT"] } ] },
+  { name: "ทองคำและค่าเงิน", subs: [
+    { name: "โลหะมีค่า", symbols: ["OANDA:XAUUSD","OANDA:XAGUSD"] },
+    { name: "ค่าเงิน", symbols: ["FX:USDTHB","FX:EURUSD","FX:USDJPY","FX:GBPUSD","FX:EURTHB","FX:JPYTHB"] } ] }
+];
 const KEY = "stock-wall-v2";
 const TZ_SHIFT = -new Date().getTimezoneOffset() * 60;   // แสดงเวลาตามเครื่องผู้ใช้
 const BINANCE_REST = "https://data-api.binance.vision/api/v3";
@@ -152,7 +208,8 @@ const BINANCE_WS = "wss://data-stream.binance.vision/stream?streams=";
 
 let state = { cols: 3, rows: 3, interval: "1d", style: "candle", theme: "dark",
   ind: { vol: true, ema20: true, ema50: true, ema200: false, bb: false, rsi: false, macd: false },
-  symbols: DEFAULT_SYMBOLS.slice(), api: "", refresh: 60 };
+  symbols: DEFAULT_SYMBOLS.slice(), api: "", refresh: 60,
+  favs: [], groups: null, view: { t: "board" }, side: true };
 try { const s = JSON.parse(localStorage.getItem(KEY) || "{}"); Object.assign(state, s, { ind: Object.assign(state.ind, s.ind) }); } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
 const apiUrl = () => (state.api || CONFIG.api || "").trim();
@@ -161,6 +218,14 @@ const $ = id => document.getElementById(id);
 const grid = $("grid");
 const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 let cells = [];
+let curList = state.symbols;   // รายชื่อที่กำลังแสดงบนจอ (กระดานของฉัน / รายการโปรด / กลุ่มย่อย)
+const groups = () => Array.isArray(state.groups) ? state.groups : DEFAULT_GROUPS;
+function viewList() {
+  const v = state.view || {};
+  if (v.t === "fav") return state.favs;
+  if (v.t === "group") { const sub = groups()[v.g] && groups()[v.g].subs[v.s]; if (sub) return sub.symbols; state.view = { t: "board" }; }
+  return state.symbols;
+}
 let ws = null, wsTimer = null, pollTimer = null, loadSeq = 0;
 
 /* ---------- สัญลักษณ์ ---------- */
@@ -231,27 +296,39 @@ const fmtVol = v => v >= 1e9 ? (v / 1e9).toFixed(2) + "B" : v >= 1e6 ? (v / 1e6)
 function makeCell(i) {
   const el = document.createElement("section"); el.className = "cell";
   el.innerHTML = '<div class="cell-head"><input aria-label="ชื่อหุ้นช่องที่ ' + (i + 1) + '" title="พิมพ์ชื่อหุ้นแล้วกด Enter" id="sym-' + i + '" spellcheck="false">' +
-    '<span class="name"></span><span class="price"></span><span class="cur"></span><span class="chg"></span><button type="button" title="ขยาย/ย่อกราฟนี้">⤢</button></div>' +
+    '<span class="name"></span><span class="price"></span><span class="cur"></span><span class="chg"></span><button type="button" class="star" title="เพิ่ม/เอาออกจากรายการโปรด">☆</button><button type="button" class="max-btn" title="ขยาย/ย่อกราฟนี้">⤢</button></div>' +
     '<div class="chart"><div class="legend"></div><div class="msg"></div></div>';
   const cell = { i, el, input: el.querySelector("input"), nameEl: el.querySelector(".name"), priceEl: el.querySelector(".price"), curEl: el.querySelector(".cur"),
     chgEl: el.querySelector(".chg"), box: el.querySelector(".chart"), legend: el.querySelector(".legend"), msg: el.querySelector(".msg"),
-    bars: [], meta: {}, chart: null, s: {}, fitted: false, info: resolve(state.symbols[i]), calc: {} };
-  cell.input.value = state.symbols[i];
+    bars: [], meta: {}, chart: null, s: {}, fitted: false, info: resolve(curList[i]), calc: {} };
+  cell.input.value = curList[i];
+  cell.input.readOnly = state.view.t !== "board";
+  if (cell.input.readOnly) cell.input.title = "ชื่อหุ้นในกลุ่มนี้แก้ได้ที่ปุ่ม แก้กลุ่ม";
   const apply = () => {
     const v = cell.input.value.trim().toUpperCase();
-    if (!v) { cell.input.value = state.symbols[i]; return; }
+    if (cell.input.readOnly) return;
+    if (!v) { cell.input.value = curList[i]; return; }
     cell.input.value = v;
-    if (v !== state.symbols[i]) {
-      state.symbols[i] = v; save(); cell.info = resolve(v); cell.bars = []; cell.meta = {}; cell.fitted = false;
+    if (v !== curList[i]) {
+      curList[i] = v; save(); drawStar(); cell.info = resolve(v); cell.bars = []; cell.meta = {}; cell.fitted = false;
       buildChart(cell); loadAll();
     }
   };
   cell.input.addEventListener("keydown", e => {
     if (e.key === "Enter") { apply(); cell.input.blur(); }
-    if (e.key === "Escape") { cell.input.value = state.symbols[i]; cell.input.blur(); }
+    if (e.key === "Escape") { cell.input.value = curList[i]; cell.input.blur(); }
   });
   cell.input.addEventListener("blur", apply);
-  el.querySelector("button").addEventListener("click", () => {
+  const star = el.querySelector(".star");
+  const drawStar = () => { const on = state.favs.includes(curList[i]); star.textContent = on ? "★" : "☆"; star.classList.toggle("on", on); };
+  cell.drawStar = drawStar; drawStar();
+  star.addEventListener("click", () => {
+    const sym = curList[i], k = state.favs.indexOf(sym);
+    if (k >= 0) state.favs.splice(k, 1); else state.favs.push(sym);
+    save(); renderSide();
+    if (state.view.t === "fav") render(); else cells.forEach(c => c.drawStar());
+  });
+  el.querySelector(".max-btn").addEventListener("click", () => {
     const on = !el.classList.contains("max");
     cells.forEach(c => c.el.classList.remove("max"));
     el.classList.toggle("max", on); grid.classList.toggle("solo", on);
@@ -497,12 +574,71 @@ function render() {
   grid.className = ""; grid.innerHTML = "";
   grid.style.gridTemplateColumns = "repeat(" + state.cols + ", minmax(0, 1fr))";
   grid.style.gridTemplateRows = "repeat(" + state.rows + ", minmax(0, 1fr))";
-  const n = state.cols * state.rows;
-  while (state.symbols.length < n) state.symbols.push(DEFAULT_SYMBOLS[state.symbols.length % DEFAULT_SYMBOLS.length]);
+  curList = viewList();
+  let n = state.cols * state.rows;
+  if (state.view.t === "board") while (state.symbols.length < n) state.symbols.push(DEFAULT_SYMBOLS[state.symbols.length % DEFAULT_SYMBOLS.length]);
+  else n = Math.min(n, curList.length);
   cells = [];
   for (let i = 0; i < n; i++) { const c = makeCell(i); grid.append(c.el); cells.push(c); showMsg(c, "กำลังโหลด…"); }
+  if (!n) {
+    const e = document.createElement("div"); e.className = "empty";
+    e.innerHTML = state.view.t === "fav" ? "ยังไม่มีรายการโปรด<br>กดดาว ☆ ที่หัวช่องกราฟของหุ้นที่ต้องการ แล้วหุ้นนั้นจะมาอยู่ที่นี่" : "กลุ่มนี้ยังไม่มีหุ้น กดปุ่ม แก้กลุ่ม เพื่อเพิ่ม";
+    grid.append(e);
+  }
   cells.forEach(buildChart);
   syncButtons(); loadAll();
+}
+function fitLayout(count) {
+  const want = Math.min(Math.max(count, 1), 24);
+  const [c, r] = LAYOUTS.find(([c, r]) => c * r >= want) || LAYOUTS[LAYOUTS.length - 1];
+  state.cols = c; state.rows = r;
+}
+function selectView(view) {
+  state.view = view;
+  if (view.t !== "board") fitLayout(viewList().length);
+  save(); render(); renderSide();
+}
+function sideItem(label, count, pressed, onClick) {
+  const b = document.createElement("button"); b.type = "button"; b.className = "item"; b.setAttribute("aria-pressed", pressed);
+  const a = document.createElement("span"); a.textContent = label;
+  const n = document.createElement("span"); n.className = "count"; n.textContent = count;
+  b.append(a, n); b.addEventListener("click", onClick); return b;
+}
+function renderSide() {
+  const side = $("side"), v = state.view;
+  const open = new Set([...side.querySelectorAll("details[open]")].map(d => d.dataset.g));
+  side.hidden = !state.side; side.innerHTML = "";
+  side.append(sideItem("★ รายการโปรด", state.favs.length, v.t === "fav", () => selectView({ t: "fav" })));
+  side.append(sideItem("กระดานของฉัน", state.cols * state.rows, v.t === "board", () => selectView({ t: "board" })));
+  groups().forEach((g, gi) => {
+    const d = document.createElement("details"); d.dataset.g = String(gi);
+    d.open = open.has(String(gi)) || (v.t === "group" && v.g === gi) || (!open.size && v.t !== "group" && gi === 0);
+    const sum = document.createElement("summary"); sum.textContent = g.name; d.append(sum);
+    g.subs.forEach((sub, si) => d.append(sideItem(sub.name, sub.symbols.length, v.t === "group" && v.g === gi && v.s === si,
+      () => selectView({ t: "group", g: gi, s: si }))));
+    side.append(d);
+  });
+  const foot = document.createElement("div"); foot.className = "side-foot";
+  const edit = document.createElement("button"); edit.type = "button"; edit.textContent = "แก้กลุ่ม";
+  edit.addEventListener("click", () => { $("groups-text").value = groupsToText(groups()); $("dlg-groups").showModal(); });
+  foot.append(edit); side.append(foot);
+}
+function groupsToText(gs) {
+  return gs.map(g => "# " + g.name + "\n" + g.subs.map(sub => "## " + sub.name + "\n" + sub.symbols.join("\n")).join("\n\n")).join("\n\n");
+}
+function textToGroups(text) {
+  const out = []; let g = null, sub = null;
+  for (const raw of text.split("\n")) {
+    const line = raw.trim(); if (!line) continue;
+    if (line.startsWith("##")) { if (!g) { g = { name: "กลุ่ม", subs: [] }; out.push(g); } sub = { name: line.replace(/^#+\s*/, "") || "กลุ่มย่อย", symbols: [] }; g.subs.push(sub); }
+    else if (line.startsWith("#")) { g = { name: line.replace(/^#+\s*/, "") || "กลุ่ม", subs: [] }; out.push(g); sub = null; }
+    else {
+      if (!g) { g = { name: "กลุ่ม", subs: [] }; out.push(g); }
+      if (!sub) { sub = { name: "ทั่วไป", symbols: [] }; g.subs.push(sub); }
+      line.split(",").map(x => x.trim().toUpperCase()).filter(Boolean).forEach(x => { if (!sub.symbols.includes(x)) sub.symbols.push(x); });
+    }
+  }
+  return out.filter(g => g.subs.length);
 }
 function restyle() { cells.forEach(buildChart); syncButtons(); }   // เปลี่ยนอินดิเคเตอร์/ธีมโดยไม่โหลดข้อมูลใหม่
 function syncButtons() {
@@ -515,7 +651,7 @@ function addButtons(host, items, onClick) {
   items.forEach(it => { const b = document.createElement("button"); b.type = "button"; onClick.setup(b, it); b.addEventListener("click", () => onClick.run(it)); $(host).append(b); });
 }
 addButtons("layouts", LAYOUTS, { setup: (b, [c, r]) => { b.dataset.c = c; b.dataset.r = r; b.textContent = c * r === 1 ? "1" : c + "×" + r; b.title = c * r + " กราฟ"; },
-  run: ([c, r]) => { state.cols = c; state.rows = r; save(); render(); } });
+  run: ([c, r]) => { state.cols = c; state.rows = r; save(); render(); renderSide(); } });
 addButtons("intervals", INTERVALS, { setup: (b, [v, t]) => { b.dataset.v = v; b.textContent = t; },
   run: ([v]) => { state.interval = v; save(); cells.forEach(c => { c.bars = []; c.fitted = false; }); restyle(); loadAll(); } });
 addButtons("indicators", INDICATORS, { setup: (b, [v, t]) => { b.dataset.v = v; b.textContent = t; },
@@ -528,9 +664,16 @@ document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click
 $("btn-symbols").addEventListener("click", () => { $("symbols-text").value = state.symbols.join("\n"); $("dlg-symbols").showModal(); });
 $("symbols-save").addEventListener("click", () => {
   const list = $("symbols-text").value.split(/[\n,]+/).map(s => s.trim().toUpperCase()).filter(Boolean);
-  if (list.length) { state.symbols = list; save(); render(); }
+  if (list.length) { state.symbols = list; state.view = { t: "board" }; save(); render(); renderSide(); }
   $("dlg-symbols").close();
 });
+$("btn-side").addEventListener("click", () => { state.side = !state.side; save(); renderSide(); });
+$("groups-save").addEventListener("click", () => {
+  const gs = textToGroups($("groups-text").value);
+  if (gs.length) { state.groups = gs; if (state.view.t === "group") state.view = { t: "board" }; save(); render(); renderSide(); }
+  $("dlg-groups").close();
+});
+$("groups-reset").addEventListener("click", () => { $("groups-text").value = groupsToText(DEFAULT_GROUPS); });
 function openSettings() { $("api-url").value = apiUrl(); $("refresh-sec").value = state.refresh; $("dlg-settings").showModal(); }
 $("btn-settings").addEventListener("click", openSettings);
 grid.addEventListener("click", e => { if (e.target.classList.contains("open-settings")) openSettings(); });
@@ -543,7 +686,9 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) load
 
 function tick() { $("clock").textContent = new Date().toLocaleTimeString("th-TH", { hour12: false }) + " น."; }
 tick(); setInterval(tick, 1000);
-render();
+if (!state.view || !state.view.t) state.view = { t: "board" };
+if (!Array.isArray(state.favs)) state.favs = [];
+render(); renderSide();
 </script>
 </body>
 </html>
