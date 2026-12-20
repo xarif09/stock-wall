@@ -115,7 +115,7 @@
 
 <dialog id="dlg-settings">
   <h2>ตั้งค่าแหล่งข้อมูล</h2>
-  <p>คริปโตดึงจาก Binance แบบเรียลไทม์ ส่วนหุ้น ทองคำ และค่าเงิน เว็บนี้ดึงจาก Yahoo Finance ให้อัตโนมัติทุกราว 10 นาที ตามรายชื่อในไฟล์ <code>symbols.txt</code> ถ้าอยากให้อัปเดตถี่ขึ้นและพิมพ์หุ้นตัวไหนก็ได้ ให้ตั้ง Google Apps Script ของคุณเอง (ไม่บังคับ):</p>
+  <p>คริปโตดึงจาก Binance ได้ทันที ส่วนหุ้น ทองคำ และค่าเงิน ดึงจาก Yahoo Finance ผ่าน Google Apps Script ของคุณเอง (ฟรี) ตั้งครั้งเดียว:</p>
   <ol>
     <li>เปิด <a href="https://script.new" target="_blank" rel="noopener">script.new</a> แล้ววางโค้ดจากไฟล์ <code>Code.gs</code></li>
     <li>กด Deploy › New deployment › Web app เลือก Execute as: <b>Me</b> และ Who has access: <b>Anyone</b></li>
@@ -403,7 +403,7 @@ const safeName = code => code.replace(/[^A-Za-z0-9.\-]/g, "_");
 async function loadStatic(seq, list) {
   const base = (CONFIG.data || "").replace(/\/$/, "");
   const iv = YAHOO_IV[state.interval];
-  if (!base) { list.forEach(c => showMsg(c, 'ยังไม่ได้ตั้งค่าแหล่งราคา<br><button type="button" class="open-settings">เปิดหน้าตั้งค่า</button>')); return; }
+  if (!base) { list.forEach(c => showMsg(c, 'หุ้นตัวนี้ต้องตั้งค่าตัวดึงราคาก่อน (ฟรี ทำครั้งเดียว)<br><button type="button" class="open-settings">เปิดหน้าตั้งค่า</button>')); return; }
   if (iv === "1m") { list.forEach(c => { c.bars = []; showMsg(c, "ช่วง 1 นาทีมีเฉพาะคริปโต<br>หุ้นเลือกได้ตั้งแต่ 5 นาทีขึ้นไป"); }); return; }
   let failed = 0;
   await Promise.all([...new Set(list.map(c => c.info.code))].map(async code => {
