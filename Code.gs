@@ -1,5 +1,8 @@
 /**
- * ตัวดึงราคาหุ้นจาก Yahoo Finance สำหรับ "กระดานกราฟหุ้น"
+ * ตัวดึงราคาหุ้นสำหรับ "กระดานกราฟหุ้น"
+ * หุ้นไทยดึงจาก Settrade Open API (ถ้าตั้งรหัสไว้) ตัวอื่นและกรณี Settrade ใช้ไม่ได้ ดึงจาก Yahoo Finance
+ * รหัส Settrade ไม่ใส่ในโค้ดนี้ ให้ใส่ที่ Project Settings > Script Properties:
+ *   ST_APP_ID, ST_APP_SECRET, ST_APP_CODE, ST_BROKER_ID
  * วิธีใช้: วางโค้ดนี้ใน script.new แล้ว Deploy > New deployment > Web app
  *          Execute as: Me, Who has access: Anyone แล้วคัดลอก URL ที่ลงท้ายด้วย /exec
  * เรียกใช้: .../exec?i=1d&s=PTT.BK,AAPL
@@ -11,6 +14,7 @@ var CACHE_SECONDS = 45;
 function doGet(e) {
   var p = (e && e.parameter) || {};
   if (p.q) return json_(search_(String(p.q)));
+  if (p.st) return json_(stStatus_());
   var iv = RANGE[p.i] ? p.i : '1d';
   var syms = String(p.s || '').split(',')
     .map(function (s) { return s.trim(); })
@@ -24,6 +28,17 @@ function doGet(e) {
     var hit = cache.get(iv + '|' + s);
     if (hit) { out[s] = JSON.parse(hit); } else { need.push(s); }
   });
+
+  if (need.length && stConfig_()) {   // หุ้นไทย: ลอง Settrade ก่อน ตัวที่ไม่สำเร็จจะไปใช้ Yahoo ต่อ
+    var thai = need.filter(function (s) { return /\.BK$/.test(s) && s.charAt(0) !== '^'; });
+    var got = thai.length ? stCandles_(thai, iv) : {};
+    need = need.filter(function (s) {
+      if (!got[s]) return true;
+      out[s] = got[s];
+      try { cache.put(iv + '|' + s, JSON.stringify(got[s]), ST_CACHE_SECONDS); } catch (big) {}
+      return false;
+    });
+  }
 
   if (need.length) {
     var reqs = need.map(function (s) {
@@ -107,4 +122,149 @@ function test() {
   var out = doGet({ parameter: { i: '1d', s: 'PTT.BK,AAPL' } }).getContent();
   Logger.log(out.slice(0, 400));
   Logger.log(JSON.stringify(search_('gunkul')).slice(0, 400));
+}
+
+
+/* ================= Settrade Open API (หุ้นไทย) ================= */
+var ST_CACHE_SECONDS = 25;
+var ST_IV = { '1m': '1m', '5m': '5m', '15m': '15m', '60m': '60m', '1d': '1d', '1wk': '1w', '1mo': '1M' };
+
+function stConfig_() {
+  var p = PropertiesService.getScriptProperties();
+  var c = { id: p.getProperty('ST_APP_ID'), secret: p.getProperty('ST_APP_SECRET'), code: p.getProperty('ST_APP_CODE'), broker: p.getProperty('ST_BROKER_ID') };
+  return c.id && c.secret && c.code && c.broker ? c : null;
+}
+
+/** เข้าระบบ Settrade แล้วเก็บ token ไว้ใช้ซ้ำจนใกล้หมดอายุ */
+function stToken_(force) {
+  var cache = CacheService.getScriptCache();
+  var hit = !force && cache.get('st|token');
+  if (hit) return hit;
+  var c = stConfig_();
+  var ts = String(Date.now());
+  var res = UrlFetchApp.fetch('https://open-api.settrade.com/api/oam/v1/' + encodeURIComponent(c.broker) + '/broker-apps/' + encodeURIComponent(c.code) + '/login', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    payload: JSON.stringify({ apiKey: c.id, params: '', signature: stSign_(c.secret, c.id + '..' + ts), timestamp: ts })
+  });
+  var body = res.getContentText(), j = {};
+  try { j = JSON.parse(body); } catch (e) {}
+  if (res.getResponseCode() >= 300 || !j.access_token) throw new Error('เข้าระบบ Settrade ไม่ได้ (' + res.getResponseCode() + '): ' + (j.message || body.slice(0, 200)));
+  var token = (j.token_type || 'Bearer') + ' ' + j.access_token;
+  var ttl = Math.max(60, Math.min(21600, (j.expires_in || 600) - 120));
+  cache.put('st|token', token, ttl);
+  return token;
+}
+
+/** ดึงแท่งราคาหุ้นไทยหลายตัว คืนเฉพาะตัวที่สำเร็จ (ครั้งละ 5 ตัวต่อวินาที ตามเพดานของ Settrade) */
+function stCandles_(syms, iv) {
+  var out = {}, c = stConfig_(), token, relogged = false;
+  try { token = stToken_(false); } catch (e) { return out; }
+  var base = 'https://marketapi.settrade.com/api/techchart/v3/' + encodeURIComponent(c.broker) + '/candlesticks?interval=' + ST_IV[iv] + '&limit=1000&symbol=';
+  for (var i = 0; i < syms.length; i += 5) {
+    if (i) Utilities.sleep(1050);
+    var part = syms.slice(i, i + 5);
+    var res;
+    try {
+      res = UrlFetchApp.fetchAll(part.map(function (s) {
+        return { url: base + encodeURIComponent(s.replace(/\.BK$/, '')), headers: { Authorization: token }, muteHttpExceptions: true };
+      }));
+    } catch (e) { break; }
+    if (i === 0 && !relogged && res[0].getResponseCode() === 401) {   // token หมดอายุก่อนกำหนด: เข้าระบบใหม่หนึ่งครั้ง
+      relogged = true;
+      try { token = stToken_(true); } catch (e2) { return out; }
+      i -= 5; continue;
+    }
+    res.forEach(function (r, k) {
+      try {
+        if (r.getResponseCode() !== 200) return;
+        var d = stParse_(JSON.parse(r.getContentText()), iv);
+        if (d) out[part[k]] = d;
+      } catch (e) {}
+    });
+  }
+  return out;
+}
+
+function stParse_(j, iv) {
+  if (!j || !j.time || !j.close || !j.time.length) return null;
+  var t = [], o = [], h = [], l = [], c = [], v = [];
+  for (var i = Math.max(0, j.time.length - MAX_BARS); i < j.time.length; i++) {
+    if (j.close[i] == null || j.open[i] == null) continue;
+    var ts = +j.time[i]; if (ts > 1e11) ts = Math.floor(ts / 1000);
+    t.push(ts); o.push(round_(+j.open[i])); h.push(round_(+j.high[i])); l.push(round_(+j.low[i])); c.push(round_(+j.close[i]));
+    v.push(j.volume && j.volume[i] ? +j.volume[i] : 0);
+  }
+  if (!t.length) return null;
+  var n = t.length - 1, prev = null;
+  if (iv === '1d' || iv === '1wk' || iv === '1mo') prev = n > 0 ? c[n - 1] : null;
+  else {   // แท่งย่อยในวัน: ราคาปิดก่อนหน้า = แท่งสุดท้ายของวันก่อน (นับวันตามเวลาไทย)
+    var day = Math.floor((t[n] + 25200) / 86400);
+    for (var k = n; k >= 0; k--) if (Math.floor((t[k] + 25200) / 86400) < day) { prev = c[k]; break; }
+  }
+  return { t: t, o: o, h: h, l: l, c: c, v: v, price: c[n], prev: prev, name: '', cur: 'THB', src: 'settrade' };
+}
+
+/** สถานะการเชื่อมต่อ Settrade: .../exec?st=1 (ไม่เปิดเผยรหัส) */
+function stStatus_() {
+  if (!stConfig_()) return { settrade: false, message: 'ยังไม่ได้ใส่รหัส Settrade ใน Script Properties หุ้นไทยใช้ Yahoo อยู่' };
+  try { stToken_(true); } catch (e) { return { settrade: false, message: String(e.message || e) }; }
+  var c = stConfig_();
+  var r = UrlFetchApp.fetch('https://marketapi.settrade.com/api/techchart/v3/' + encodeURIComponent(c.broker) + '/candlesticks?interval=1d&limit=5&symbol=PTT',
+    { headers: { Authorization: stToken_(false) }, muteHttpExceptions: true });
+  var d = null; try { d = stParse_(JSON.parse(r.getContentText()), '1d'); } catch (e) {}
+  if (!d) return { settrade: false, message: 'เข้าระบบได้ แต่ดึงราคา PTT ไม่ได้ (' + r.getResponseCode() + '): ' + r.getContentText().slice(0, 200) };
+  return { settrade: true, message: 'เชื่อมต่อ Settrade ได้ ราคา PTT ล่าสุด ' + d.price };
+}
+
+/** กดรันฟังก์ชันนี้ในหน้า Apps Script เพื่อตรวจว่ารหัส Settrade ใช้ได้ */
+function testSettrade() { Logger.log(JSON.stringify(stStatus_())); }
+
+/* ---- ลายเซ็น ECDSA P-256 + SHA-256 (RFC 6979) ตามที่ Settrade กำหนด ---- */
+var EC_ = (function () {
+  var B = BigInt, Z = B(0), ONE = B(1), TWO = B(2), THREE = B(3);
+  var P = B('0xffffffff00000001000000000000000000000000ffffffffffffffffffffffff');
+  var N = B('0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551');
+  var G = [B('0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296'), B('0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5')];
+  function mod(a, m) { var r = a % m; return r < Z ? r + m : r; }
+  function inv(a, m) { var lm = ONE, hm = Z, lo = mod(a, m), hi = m; while (lo > ONE) { var q = hi / lo, nm = hm - lm * q, nw = hi - lo * q; hm = lm; hi = lo; lm = nm; lo = nw; } return mod(lm, m); }
+  function add(p, q) {
+    if (!p) return q; if (!q) return p;
+    var s;
+    if (p[0] === q[0]) { if (mod(p[1] + q[1], P) === Z) return null; s = mod((THREE * p[0] * p[0] - THREE) * inv(TWO * p[1], P), P); }
+    else s = mod((q[1] - p[1]) * inv(q[0] - p[0], P), P);
+    var x = mod(s * s - p[0] - q[0], P);
+    return [x, mod(s * (p[0] - x) - p[1], P)];
+  }
+  function mul(k, p) { var r = null; while (k > Z) { if (k & ONE) r = add(r, p); p = add(p, p); k >>= ONE; } return r; }
+  return { N: N, G: G, mod: mod, inv: inv, mul: mul };
+})();
+function stBytes_(a) { return a.map(function (x) { return x & 255; }); }
+function stHex_(a) { return a.map(function (x) { return ('0' + (x & 255).toString(16)).slice(-2); }).join(''); }
+function stNum_(a) { return a.length ? BigInt('0x' + stHex_(a)) : BigInt(0); }
+function stPad32_(n) { var h = ('0'.repeat(64) + n.toString(16)).slice(-64), out = []; for (var i = 0; i < 64; i += 2) out.push(parseInt(h.substr(i, 2), 16)); return out; }
+function stHmac_(key, data) { return stBytes_(Utilities.computeHmacSha256Signature(data.map(stSigned_), key.map(stSigned_))); }
+function stSigned_(x) { return x > 127 ? x - 256 : x; }
+function stSign_(secretB64, content) {
+  var d = stNum_(stBytes_(Utilities.base64Decode(secretB64)));
+  var h1 = stBytes_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, content, Utilities.Charset.UTF_8));
+  var z = stNum_(h1), x = stPad32_(d), hz = stPad32_(EC_.mod(z, EC_.N));
+  var V = [], K = [], i;
+  for (i = 0; i < 32; i++) { V.push(1); K.push(0); }
+  K = stHmac_(K, V.concat([0], x, hz)); V = stHmac_(K, V);
+  K = stHmac_(K, V.concat([1], x, hz)); V = stHmac_(K, V);
+  for (;;) {
+    V = stHmac_(K, V);
+    var k = stNum_(V);
+    if (k > BigInt(0) && k < EC_.N) {
+      var r = EC_.mod(EC_.mul(k, EC_.G)[0], EC_.N);
+      var s = EC_.mod(EC_.inv(k, EC_.N) * (z + r * d), EC_.N);
+      if (r > BigInt(0) && s > BigInt(0)) return stDer_(r, s);
+    }
+    K = stHmac_(K, V.concat([0])); V = stHmac_(K, V);
+  }
+}
+function stDer_(r, s) {
+  function int(n) { var h = n.toString(16); if (h.length % 2) h = '0' + h; if (parseInt(h.substr(0, 2), 16) > 127) h = '00' + h; return '02' + ('0' + (h.length / 2).toString(16)).slice(-2) + h; }
+  var body = int(r) + int(s);
+  return '30' + ('0' + (body.length / 2).toString(16)).slice(-2) + body;
 }

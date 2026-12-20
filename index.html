@@ -197,7 +197,8 @@
     <input id="api-url" type="url" placeholder="https://script.google.com/macros/s/…/exec"></div>
   <div class="field"><label for="refresh-sec">อัปเดตราคาหุ้นทุกกี่วินาที (30 ถึง 600)</label>
     <input id="refresh-sec" type="number" min="30" max="600" step="5"></div>
-  <p class="credit">กราฟวาดด้วย <a href="https://www.tradingview.com/lightweight-charts/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> · ราคาหุ้นไทยจาก Yahoo ดีเลย์ราว 15 นาที</p>
+  <div class="field"><button id="st-check" type="button">ตรวจการเชื่อมต่อ Settrade (หุ้นไทย)</button> <span id="st-result" class="credit"></span></div>
+  <p class="credit">กราฟวาดด้วย <a href="https://www.tradingview.com/lightweight-charts/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> · หุ้นไทยใช้ Settrade ถ้าตั้งรหัสไว้ใน Apps Script ไม่อย่างนั้นใช้ Yahoo ซึ่งช้าราว 15 นาที</p>
   <div class="dlg-actions">
     <button type="button" data-close>ยกเลิก</button>
     <button id="settings-save" type="button" class="primary">บันทึก</button>
@@ -596,7 +597,7 @@ async function fetchBars(info, iv) {
   const r = await fetch(api + (api.includes("?") ? "&" : "?") + "i=" + YAHOO_IV[iv] + "&s=" + encodeURIComponent(info.code));
   const d = (await r.json())[info.code];
   if (!d || d.error || !d.t || !d.t.length) throw new Error("ไม่มีข้อมูล");
-  return { meta: { name: d.name, cur: d.cur }, bars: d.t.map((t, k) => ({ time: t + TZ_SHIFT, open: d.o[k], high: d.h[k], low: d.l[k], close: d.c[k], volume: d.v[k] })).filter(b => b.close != null) };
+  return { meta: { name: d.name, cur: d.cur, src: d.src }, bars: d.t.map((t, k) => ({ time: t + TZ_SHIFT, open: d.o[k], high: d.h[k], low: d.l[k], close: d.c[k], volume: d.v[k] })).filter(b => b.close != null) };
 }
 // ช่วงราคาของตลาดหุ้นไทย ใช้คำนวณ Ceiling / Floor (±30% ของราคาปิดก่อนหน้า)
 const setTick = p => p < 2 ? 0.01 : p < 5 ? 0.02 : p < 10 ? 0.05 : p < 25 ? 0.1 : p < 100 ? 0.25 : p < 200 ? 0.5 : p < 400 ? 1 : 2;
@@ -663,7 +664,7 @@ async function drawDetail(cell) {
   const side = e => e == null ? "–" : f(e) + (last.close >= e ? " ▲" : " ▼");
   h += '<h4>สัญญาณรายวัน</h4><div class="kv">' + kv("RSI 14", r == null ? "–" : r.toFixed(1) + (r >= 70 ? " ซื้อมาก" : r <= 30 ? " ขายมาก" : "")) +
     kv("EMA 20", side(e20), e20 == null ? "" : cls(last.close - e20)) + kv("EMA 50", side(e50), e50 == null ? "" : cls(last.close - e50)) + kv("EMA 200", side(e200), e200 == null ? "" : cls(last.close - e200)) + "</div>";
-  h += '<div class="note">' + (info.src === "binance" ? "ข้อมูลจาก Binance" : "ข้อมูลจาก Yahoo Finance" + (thai ? " ช้ากว่าตลาดจริงราว 15 นาที" : "") +
+  h += '<div class="note">' + (info.src === "binance" ? "ข้อมูลจาก Binance" : (hit.day.meta.src === "settrade" ? "ข้อมูลจาก Settrade" : "ข้อมูลจาก Yahoo Finance" + (thai ? " ช้ากว่าตลาดจริงราว 15 นาที" : "")) +
     " · Bid/Offer และรายการซื้อขายทีละรายการ ไม่มีในแหล่งข้อมูลฟรี") + " · มูลค่า ราคาเฉลี่ย และปริมาณตามระดับราคา เป็นค่าประมาณจากแท่ง 5 นาที</div>";
   box.innerHTML = h;
 }
@@ -748,7 +749,8 @@ function drawHead(cell) {
   const price = last;
   let prev = meta.prev;
   if (prev == null) prev = bars.length > 1 ? bars[bars.length - 2].close : null;
-  cell.nameEl.textContent = meta.name || ""; cell.nameEl.title = meta.name || "";
+  const nm = meta.name || ((SEARCH.find(x => x.code === curList[cell.idx]) || {}).name || "").split(" · ")[0];
+  cell.nameEl.textContent = nm; cell.nameEl.title = nm + (meta.src === "settrade" ? " · ราคาจาก Settrade" : "");
   cell.priceEl.textContent = fmt(price, cell.prec);
   cell.curEl.textContent = meta.cur === "THB" ? "บาท" : (meta.cur || "");
   if (meta.pct != null || prev) {
@@ -823,7 +825,7 @@ async function loadYahoo(seq) {
       continue;
     }
     c.bars = d.t.map((t, k) => ({ time: t + TZ_SHIFT, open: d.o[k], high: d.h[k], low: d.l[k], close: d.c[k], volume: d.v[k] }));
-    c.meta = { name: d.name, prev: d.prev, cur: d.cur };
+    c.meta = { name: d.name, prev: d.prev, cur: d.cur, src: d.src };
     showMsg(c, ""); paint(c);
   }
 }
@@ -1035,6 +1037,15 @@ $("groups-reset").addEventListener("click", () => { $("groups-text").value = gro
 function openSettings() { $("api-url").value = apiUrl(); $("refresh-sec").value = state.refresh; $("dlg-settings").showModal(); }
 $("btn-settings").addEventListener("click", openSettings);
 grid.addEventListener("click", e => { if (e.target.classList.contains("open-settings")) openSettings(); });
+$("st-check").addEventListener("click", async () => {
+  const api = $("api-url").value.trim(), out = $("st-result");
+  if (!api) { out.textContent = "ใส่ URL ของ Apps Script ก่อน"; return; }
+  out.textContent = "กำลังตรวจ…";
+  try {
+    const d = await (await fetch(api + (api.includes("?") ? "&" : "?") + "st=1")).json();
+    out.textContent = d.message ? (d.settrade ? "✓ " : "✗ ") + d.message : "✗ Apps Script ยังเป็นรุ่นเก่า ต้องวางโค้ดรุ่นใหม่แล้ว Deploy ใหม่";
+  } catch (e) { out.textContent = "✗ ติดต่อ Apps Script ไม่ได้ ตรวจ URL"; }
+});
 $("settings-save").addEventListener("click", () => {
   state.api = $("api-url").value.trim();
   state.refresh = Math.min(600, Math.max(30, +$("refresh-sec").value || 60));
