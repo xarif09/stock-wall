@@ -31,6 +31,7 @@
   .group { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
   .label, .group > label { color: var(--muted); font-size: 12px; margin-right: 2px; }
   .spacer { flex: 1; }
+  .tools { margin-left: auto; gap: 6px; }
   #clock, #status { font-family: var(--mono); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
   button, select, input, textarea { font: inherit; color: var(--text); background: var(--bg);
            border: 1px solid var(--line); border-radius: 4px; }
@@ -119,13 +120,14 @@
     <label for="style">รูปแบบ</label>
     <select id="style"><option value="candle">แท่งเทียน</option><option value="line">เส้น</option><option value="area">พื้นที่</option></select>
   </div>
-  <div class="spacer"></div>
+  <div class="group tools">
   <span id="status"></span>
   <span id="clock" title="เวลาเครื่องนี้"></span>
   <button id="btn-symbols" type="button">แก้กระดานของฉัน</button>
-  <button id="btn-settings" type="button">ตั้งค่า</button>
+  <button id="btn-settings" type="button">⚙ ตั้งค่า</button>
   <button id="btn-theme" type="button">สว่าง/มืด</button>
   <button id="btn-full" type="button">เต็มจอ</button>
+  </div>
 </header>
 
 <div class="main">
