@@ -1,0 +1,28 @@
+# รายชื่อที่ให้ GitHub ดึงราคาอัตโนมัติ (บรรทัดละ 1 ตัว) แก้ไฟล์นี้แล้วกด Commit ได้เลย
+# คริปโต (เช่น BTCUSDT) ไม่ต้องใส่ เพราะดึงจาก Binance โดยตรง
+SET:SET
+SET:PTT
+SET:AOT
+SET:KBANK
+SET:CPALL
+SET:ADVANC
+SET:DELTA
+SET:GULF
+SET:SCB
+SET:BDMS
+SET:PTTEP
+SET:SCC
+SET:BBL
+SET:KTB
+SET:TRUE
+SET:CPN
+AAPL
+NVDA
+TSLA
+MSFT
+GOOGL
+AMZN
+META
+SPY
+OANDA:XAUUSD
+FX:USDTHB

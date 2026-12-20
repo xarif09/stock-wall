@@ -48,6 +48,7 @@
   .cell-head input:hover, .cell-head input:focus { border-color: var(--line); background: var(--bg); }
   .cell-head .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: 12px; }
   .cell-head .price { font-family: var(--mono); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .cell-head .cur { font-size: 11px; color: var(--muted); margin-left: -3px; }
   .cell-head .chg { font-family: var(--mono); font-size: 12px; padding: 1px 6px; border-radius: 3px; font-variant-numeric: tabular-nums; }
   .chg.up { background: color-mix(in srgb, var(--up) 22%, transparent); color: var(--up); }
   .chg.down { background: color-mix(in srgb, var(--down) 22%, transparent); color: var(--down); }
@@ -114,7 +115,7 @@
 
 <dialog id="dlg-settings">
   <h2>ตั้งค่าแหล่งข้อมูล</h2>
-  <p>คริปโตดึงจาก Binance ได้ทันที ส่วนหุ้น ทองคำ และค่าเงิน ดึงจาก Yahoo Finance ผ่าน Google Apps Script ของคุณเอง (ฟรี) ตั้งครั้งเดียว:</p>
+  <p>คริปโตดึงจาก Binance แบบเรียลไทม์ ส่วนหุ้น ทองคำ และค่าเงิน เว็บนี้ดึงจาก Yahoo Finance ให้อัตโนมัติทุกราว 10 นาที ตามรายชื่อในไฟล์ <code>symbols.txt</code> ถ้าอยากให้อัปเดตถี่ขึ้นและพิมพ์หุ้นตัวไหนก็ได้ ให้ตั้ง Google Apps Script ของคุณเอง (ไม่บังคับ):</p>
   <ol>
     <li>เปิด <a href="https://script.new" target="_blank" rel="noopener">script.new</a> แล้ววางโค้ดจากไฟล์ <code>Code.gs</code></li>
     <li>กด Deploy › New deployment › Web app เลือก Execute as: <b>Me</b> และ Who has access: <b>Anyone</b></li>
@@ -230,9 +231,9 @@ const fmtVol = v => v >= 1e9 ? (v / 1e9).toFixed(2) + "B" : v >= 1e6 ? (v / 1e6)
 function makeCell(i) {
   const el = document.createElement("section"); el.className = "cell";
   el.innerHTML = '<div class="cell-head"><input aria-label="ชื่อหุ้นช่องที่ ' + (i + 1) + '" title="พิมพ์ชื่อหุ้นแล้วกด Enter" id="sym-' + i + '" spellcheck="false">' +
-    '<span class="name"></span><span class="price"></span><span class="chg"></span><button type="button" title="ขยาย/ย่อกราฟนี้">⤢</button></div>' +
+    '<span class="name"></span><span class="price"></span><span class="cur"></span><span class="chg"></span><button type="button" title="ขยาย/ย่อกราฟนี้">⤢</button></div>' +
     '<div class="chart"><div class="legend"></div><div class="msg"></div></div>';
-  const cell = { i, el, input: el.querySelector("input"), nameEl: el.querySelector(".name"), priceEl: el.querySelector(".price"),
+  const cell = { i, el, input: el.querySelector("input"), nameEl: el.querySelector(".name"), priceEl: el.querySelector(".price"), curEl: el.querySelector(".cur"),
     chgEl: el.querySelector(".chg"), box: el.querySelector(".chart"), legend: el.querySelector(".legend"), msg: el.querySelector(".msg"),
     bars: [], meta: {}, chart: null, s: {}, fitted: false, info: resolve(state.symbols[i]), calc: {} };
   cell.input.value = state.symbols[i];
@@ -340,6 +341,7 @@ function drawHead(cell) {
   if (prev == null) prev = bars.length > 1 ? bars[bars.length - 2].close : null;
   cell.nameEl.textContent = meta.name || ""; cell.nameEl.title = meta.name || "";
   cell.priceEl.textContent = fmt(price, cell.prec);
+  cell.curEl.textContent = meta.cur === "THB" ? "บาท" : (meta.cur || "");
   if (meta.pct != null || prev) {
     const pct = meta.pct != null ? meta.pct : (price - prev) / prev * 100;
     cell.chgEl.textContent = (pct >= 0 ? "+" : "") + pct.toFixed(2) + "%";
@@ -371,10 +373,7 @@ async function loadYahoo(seq) {
   const list = cells.filter(c => c.info.src === "yahoo");
   if (!list.length) return;
   const api = apiUrl();
-  if (!api) {
-    list.forEach(c => showMsg(c, 'หุ้นตัวนี้ต้องตั้งค่าตัวดึงราคาก่อน (ฟรี ทำครั้งเดียว)<br><button type="button" class="open-settings">เปิดหน้าตั้งค่า</button>'));
-    return;
-  }
+  if (!api) return loadStatic(seq, list);
   const codes = [...new Set(list.map(c => c.info.code))];
   let data;
   try {
@@ -394,9 +393,38 @@ async function loadYahoo(seq) {
       continue;
     }
     c.bars = d.t.map((t, k) => ({ time: t + TZ_SHIFT, open: d.o[k], high: d.h[k], low: d.l[k], close: d.c[k], volume: d.v[k] }));
-    c.meta = { name: d.name, prev: d.prev };
+    c.meta = { name: d.name, prev: d.prev, cur: d.cur };
     showMsg(c, ""); paint(c);
   }
+}
+
+// ไม่ได้ตั้ง Apps Script: อ่านไฟล์ราคาที่ GitHub Actions ดึงไว้เป็นรอบๆ (ตามรายชื่อใน symbols.txt)
+const safeName = code => code.replace(/[^A-Za-z0-9.\-]/g, "_");
+async function loadStatic(seq, list) {
+  const base = (CONFIG.data || "").replace(/\/$/, "");
+  const iv = YAHOO_IV[state.interval];
+  if (!base) { list.forEach(c => showMsg(c, 'ยังไม่ได้ตั้งค่าแหล่งราคา<br><button type="button" class="open-settings">เปิดหน้าตั้งค่า</button>')); return; }
+  if (iv === "1m") { list.forEach(c => { c.bars = []; showMsg(c, "ช่วง 1 นาทีมีเฉพาะคริปโต<br>หุ้นเลือกได้ตั้งแต่ 5 นาทีขึ้นไป"); }); return; }
+  let failed = 0;
+  await Promise.all([...new Set(list.map(c => c.info.code))].map(async code => {
+    const mine = list.filter(c => c.info.code === code);
+    try {
+      const r = await fetch(base + "/" + iv + "/" + encodeURIComponent(safeName(code)) + ".json");
+      if (r.status === 404) {
+        if (seq === loadSeq) mine.forEach(c => showMsg(c, "ยังไม่มีราคาของ " + code.replace(/[<&]/g, "") + "<br><small>เพิ่มชื่อนี้ในไฟล์ symbols.txt บน GitHub แล้วรอราว 10 นาที</small>"));
+        return;
+      }
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const d = await r.json();
+      if (seq !== loadSeq) return;
+      const bars = d.t.map((t, k) => ({ time: t + TZ_SHIFT, open: d.o[k], high: d.h[k], low: d.l[k], close: d.c[k], volume: d.v[k] }));
+      mine.forEach(c => { c.bars = bars.slice(); c.meta = { name: d.name, prev: d.prev, cur: d.cur }; showMsg(c, ""); paint(c); });
+    } catch (err) {
+      failed++;
+      if (seq === loadSeq) mine.forEach(c => { if (!c.bars.length) showMsg(c, "ดึงราคาไม่สำเร็จ<br><small>" + String(err.message).replace(/[<&]/g, "") + "</small>"); });
+    }
+  }));
+  if (failed) throw new Error("static");
 }
 
 async function loadBinance(seq) {
@@ -412,7 +440,7 @@ async function loadBinance(seq) {
       const k = await kr.json(), t = tr.ok ? await tr.json() : {};
       if (seq !== loadSeq) return;
       const bars = k.map(r => ({ time: r[0] / 1000 + TZ_SHIFT, open: +r[1], high: +r[2], low: +r[3], close: +r[4], volume: +r[5] }));
-      mine.forEach(c => { c.bars = bars.slice(); c.meta = { name: "Binance", pct: t.priceChangePercent != null ? +t.priceChangePercent : null }; showMsg(c, ""); paint(c); });
+      mine.forEach(c => { c.bars = bars.slice(); c.meta = { name: "Binance", cur: "USDT", pct: t.priceChangePercent != null ? +t.priceChangePercent : null }; showMsg(c, ""); paint(c); });
     } catch (err) {
       if (seq !== loadSeq) return;
       mine.forEach(c => { if (!c.bars.length) showMsg(c, "ดึงราคาคริปโตไม่สำเร็จ<br><small>" + String(err.message).replace(/[<&]/g, "") + "</small>"); });
@@ -453,7 +481,7 @@ async function loadAll() {
 }
 async function pollYahoo() {
   const seq = loadSeq;
-  if (!document.hidden && apiUrl()) {
+  if (!document.hidden && (apiUrl() || CONFIG.data)) {
     let ok = true;
     await loadYahoo(seq).catch(() => { ok = false; });
     if (seq !== loadSeq) return;
