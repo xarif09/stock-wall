@@ -259,6 +259,24 @@ function resolve(raw) {
 
 const THAI = new Set(CATALOG.filter(([c]) => c.startsWith("SET:")).map(([c]) => c.slice(4)));
 const KNOWN = new Set(CATALOG.map(([c]) => c));
+// รายชื่อสำหรับค้นหา: รายการที่ฝังไว้ก่อน แล้วตามด้วยรายชื่อทั้งตลาดจาก catalog.json (อัปเดตทุกสัปดาห์) และคู่เหรียญจาก Binance
+const SEARCH = [];
+const inSearch = new Set();
+function addSearch(code, name) {
+  if (inSearch.has(code)) return; inSearch.add(code);
+  const tick = code.slice(code.indexOf(":") + 1), nm = name.toUpperCase();
+  SEARCH.push({ code, name, tick, nm, nn: nm.replace(/[\s.\-]/g, "") });
+}
+CATALOG.forEach(([c, n]) => addSearch(c, n));
+const shortName = n => n.replace(/\s+(PUBLIC COMPANY LIMITED|PUBLIC CO\.?,? ?LTD\.?|Common Stock|Ordinary Shares)\b.*$/i, "").trim();
+fetch("catalog.json").then(r => r.ok ? r.json() : null).then(d => {
+  if (!d) return;
+  (d.th || []).forEach(([t, n, m]) => { THAI.add(t); addSearch("SET:" + t, shortName(n) + " · หุ้นไทย " + m); });
+  (d.us || []).forEach(([t, n, x]) => { KNOWN.add(t); addSearch(t, shortName(n) + " · " + x); });
+}).catch(() => {});
+fetch(BINANCE_REST + "/ticker/price").then(r => r.ok ? r.json() : []).then(list => {
+  list.forEach(x => { if (/USDT$/.test(x.symbol)) addSearch(x.symbol, x.symbol.slice(0, -4) + " · คริปโต Binance"); });
+}).catch(() => {});
 // พิมพ์ชื่อย่อหุ้นไทยเฉยๆ (เช่น GUNKUL) ให้เติม SET: ให้เอง ยกเว้นชื่อที่ซ้ำกับหุ้นสหรัฐในรายการ
 function normalize(v) {
   v = v.trim().toUpperCase();
@@ -295,14 +313,13 @@ const Suggest = (() => {
   function rank(q) {
     const qq = q.replace(/^SET:/, ""), qn = qq.replace(/[\s.\-]/g, "");
     const hits = [];
-    CATALOG.forEach(([code, name], k) => {
-      const tick = code.slice(code.indexOf(":") + 1), nm = name.toUpperCase();
+    SEARCH.forEach(({ code, name, tick, nm, nn }, k) => {
       const score = tick === qq ? 0 : tick.startsWith(qq) ? 1 : (nm.startsWith(qq) || nm.includes(" " + qq)) ? 2 :
-        (qn.length >= 3 && nm.replace(/[\s.\-]/g, "").includes(qn)) ? 3 : -1;
+        (qn.length >= 3 && nn.includes(qn)) ? 3 : -1;
       if (score >= 0) hits.push([score, k, code, name]);
     });
     hits.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-    const out = hits.slice(0, 12).map(h => [h[2], h[3]]);
+    const out = hits.slice(0, 30).map(h => [h[2], h[3]]);
     for (const r of remote) { if (out.length >= 24) break; if (!out.some(o => o[0] === r[0])) out.push(r); }
     if (/^[A-Z0-9.\-]+$/.test(qq)) {   // ชื่อที่ไม่อยู่ในรายการ ยังเลือกตลาดได้เอง
       if (!out.some(o => o[0] === "SET:" + qq)) out.push(["SET:" + qq, "หาชื่อนี้ในตลาดหุ้นไทย"]);
