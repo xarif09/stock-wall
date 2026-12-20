@@ -56,7 +56,7 @@
   #side .side-foot button { width: 100%; }
   #grid { flex: 1; min-width: 0; min-height: 0; display: grid; gap: 4px; padding: 4px; }
   #grid .empty { grid-column: 1 / -1; grid-row: 1 / -1; display: grid; place-items: center; text-align: center; color: var(--muted); line-height: 1.7; padding: 20px; }
-  #suggest { position: fixed; z-index: 50; min-width: 260px; max-width: 360px; background: var(--panel); border: 1px solid var(--muted);
+  #suggest { position: fixed; z-index: 50; min-width: 300px; max-width: 380px; max-height: min(60vh, 440px); overflow-y: auto; background: var(--panel); border: 1px solid var(--muted);
              border-radius: 5px; box-shadow: 0 8px 24px rgba(0,0,0,.45); padding: 3px; }
   #suggest[hidden] { display: none; }
   #suggest .opt { display: flex; align-items: baseline; gap: 10px; padding: 5px 8px; border-radius: 3px; cursor: pointer; }
@@ -64,6 +64,7 @@
   #suggest .opt span { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #suggest .opt.on, #suggest .opt:hover { background: var(--accent); color: #111; }
   #suggest .opt.on span, #suggest .opt:hover span { color: #111; }
+  #suggest .sec { padding: 6px 8px 2px; font-size: 11px; color: var(--accent); font-weight: 600; }
   #suggest .hint { padding: 4px 8px 2px; font-size: 11px; color: var(--muted); border-top: 1px solid var(--line); margin-top: 3px; }
   .cell-head .star.on { color: var(--accent); }
   .cell-head input[readonly] { cursor: default; }
@@ -269,23 +270,26 @@ function normalize(v) {
 const Suggest = (() => {
   const box = document.createElement("div"); box.id = "suggest"; box.hidden = true;
   document.addEventListener("DOMContentLoaded", () => document.body.append(box));
-  let items = [], active = -1, pick = null, remote = [], timer = null, lastQ = "";
+  let items = [], active = -1, pick = null, remote = [], timer = null, lastQ = "", note = "";
   // ค้นหาจาก Yahoo ผ่าน Apps Script (ต้องใช้ Code.gs รุ่นที่มีการค้นหา) เพื่อให้เจอหุ้นทุกตัว ไม่ใช่แค่ในรายการที่ฝังมา
   function searchRemote(q, input) {
     clearTimeout(timer);
-    const api = apiUrl(); if (!api || q.length < 2) return;
+    const api = apiUrl(); if (!api) { note = "ตั้งค่าตัวดึงราคาก่อน จึงจะค้นหาหุ้นได้ครบทุกตัว"; return; }
+    note = "กำลังค้นหาเพิ่มจาก Yahoo…";
     timer = setTimeout(async () => {
       try {
         const r = await fetch(api + (api.includes("?") ? "&" : "?") + "q=" + encodeURIComponent(q.replace(/^SET:/, "")));
         const d = await r.json();
-        if (lastQ !== q || box.hidden || !Array.isArray(d.results)) return;
+        if (lastQ !== q || box.hidden) return;
+        if (!Array.isArray(d.results)) { note = "ค้นหาจาก Yahoo ไม่ได้: Apps Script ยังเป็นรุ่นเก่า ให้ Deploy รุ่นใหม่"; draw(); return; }
+        note = d.error ? "ค้นหาจาก Yahoo ไม่ได้: " + d.error : d.results.length ? "" : "Yahoo ไม่พบชื่อนี้";
         remote = d.results.map(x => {
           const thai = /\.BK$/.test(x.s) && !x.s.startsWith("^");
           return [thai ? "SET:" + x.s.slice(0, -3) : x.s, (x.n || x.s) + " · " + (thai ? "หุ้นไทย" : (x.x || x.t || "")), thai ? 0 : 1];
         }).sort((a, b) => a[2] - b[2]);
         items = rank(q); active = -1; draw();
-      } catch (e) {}
-    }, 300);
+      } catch (e) { if (lastQ === q && !box.hidden) { note = "ค้นหาจาก Yahoo ไม่ได้ ตรวจ URL ในหน้าตั้งค่า"; draw(); } }
+    }, 250);
   }
   const esc = t => String(t).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
   function rank(q) {
@@ -297,8 +301,8 @@ const Suggest = (() => {
       if (score >= 0) hits.push([score, k, code, name]);
     });
     hits.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-    const out = hits.slice(0, 6).map(h => [h[2], h[3]]);
-    for (const r of remote) { if (out.length >= 12) break; if (!out.some(o => o[0] === r[0])) out.push(r); }
+    const out = hits.slice(0, 12).map(h => [h[2], h[3]]);
+    for (const r of remote) { if (out.length >= 24) break; if (!out.some(o => o[0] === r[0])) out.push(r); }
     if (/^[A-Z0-9.\-]+$/.test(qq)) {   // ชื่อที่ไม่อยู่ในรายการ ยังเลือกตลาดได้เอง
       if (!out.some(o => o[0] === "SET:" + qq)) out.push(["SET:" + qq, "หาชื่อนี้ในตลาดหุ้นไทย"]);
       if (!q.startsWith("SET:") && !out.some(o => o[0] === qq)) out.push([qq, "หาชื่อนี้ในตลาดสหรัฐและอื่นๆ"]);
@@ -306,16 +310,33 @@ const Suggest = (() => {
     return out;
   }
   function draw() {
-    box.innerHTML = items.map((it, k) => '<div class="opt' + (k === active ? " on" : "") + '" data-k="' + k + '"><b>' + esc(it[0]) + "</b><span>" + esc(it[1]) + "</span></div>").join("") +
-      '<div class="hint">↑ ↓ เลือก · Enter ยืนยัน · Esc ยกเลิก</div>';
+    box.innerHTML = items.map((it, k) => (it[3] ? '<div class="sec">' + esc(it[3]) + "</div>" : "") +
+      '<div class="opt' + (k === active ? " on" : "") + '" data-k="' + k + '"><b>' + esc(it[0]) + "</b><span>" + esc(it[1]) + "</span></div>").join("") +
+      '<div class="hint">' + (note ? esc(note) + "<br>" : "") + "พิมพ์ชื่อย่อหรือชื่อบริษัทเพื่อกรอง · ↑ ↓ เลือก · Enter ยืนยัน</div>";
+    const on = box.querySelector(".opt.on"); if (on) on.scrollIntoView({ block: "nearest" });
+  }
+  // ยังไม่ได้พิมพ์: แสดงรายการให้เลื่อนเลือกได้เลย (รายการโปรด แล้วตามด้วยทุกตัวที่มีในรายการ)
+  function browse() {
+    const name = Object.fromEntries(CATALOG);
+    const out = state.favs.map((c, k) => [c, name[c] || "", 0, k === 0 ? "★ รายการโปรด" : ""]);
+    let last = "";
+    for (const [c, n] of CATALOG) {
+      if (state.favs.includes(c)) continue;
+      const sec = c.startsWith("SET:") ? "หุ้นไทย" : n.endsWith("· สหรัฐ") ? "หุ้นสหรัฐ" : n.endsWith("· คริปโต") ? "คริปโต" : "ทองคำ ค่าเงิน น้ำมัน";
+      out.push([c, n, 0, sec !== last ? sec : ""]); last = sec;
+    }
+    return out;
   }
   function hide() { box.hidden = true; items = []; active = -1; clearTimeout(timer); }
   function show(input, onPick) {
     const q = input.value.trim().toUpperCase();
-    if (!q) return hide();
-    if (q !== lastQ) remote = [];
-    lastQ = q; items = rank(q); active = -1; pick = onPick;
-    searchRemote(q, input);
+    pick = onPick; active = -1;
+    if (!q) { lastQ = ""; remote = []; note = ""; clearTimeout(timer); items = browse(); }
+    else {
+      if (q !== lastQ) { remote = []; note = ""; }
+      lastQ = q; items = rank(q);
+      searchRemote(q, input);
+    }
     if (!items.length) return hide();
     const r = input.getBoundingClientRect();
     box.style.left = Math.max(4, Math.min(r.left, innerWidth - 370)) + "px"; box.style.top = (r.bottom + 3) + "px";
@@ -397,10 +418,7 @@ function makeCell(i) {
     chgEl: el.querySelector(".chg"), box: el.querySelector(".chart"), legend: el.querySelector(".legend"), msg: el.querySelector(".msg"),
     bars: [], meta: {}, chart: null, s: {}, fitted: false, info: resolve(curList[i]), calc: {} };
   cell.input.value = curList[i];
-  cell.input.readOnly = state.view.t !== "board";
-  if (cell.input.readOnly) cell.input.title = "ชื่อหุ้นในกลุ่มนี้แก้ได้ที่ปุ่ม แก้กลุ่ม";
   const apply = () => {
-    if (cell.input.readOnly) return;
     const v = normalize(cell.input.value);
     if (!v) { cell.input.value = curList[i]; return; }
     cell.input.value = v;
@@ -410,14 +428,14 @@ function makeCell(i) {
     }
   };
   const choose = code => { cell.input.value = code; apply(); cell.input.blur(); };
-  cell.input.addEventListener("input", () => { if (!cell.input.readOnly) Suggest.show(cell.input, choose); });
+  cell.input.addEventListener("input", () => Suggest.show(cell.input, choose));
   cell.input.addEventListener("keydown", e => {
     if (Suggest.onKey(e)) return;
     if (e.key === "Enter") { apply(); cell.input.blur(); }
     if (e.key === "Escape") { cell.input.value = curList[i]; cell.input.blur(); }
   });
   cell.input.addEventListener("blur", () => { Suggest.hide(); apply(); });
-  cell.input.addEventListener("focus", () => cell.input.select());
+  cell.input.addEventListener("focus", () => { cell.input.select(); Suggest.show({ value: "", getBoundingClientRect: () => cell.input.getBoundingClientRect() }, choose); });
   const star = el.querySelector(".star");
   const drawStar = () => { const on = state.favs.includes(curList[i]); star.textContent = on ? "★" : "☆"; star.classList.toggle("on", on); };
   cell.drawStar = drawStar; drawStar();
@@ -691,6 +709,7 @@ function render() {
   grid.className = ""; grid.innerHTML = "";
   grid.style.gridTemplateColumns = "repeat(" + state.cols + ", minmax(0, 1fr))";
   grid.style.gridTemplateRows = "repeat(" + state.rows + ", minmax(0, 1fr))";
+  if (state.view.t === "group" && !Array.isArray(state.groups)) state.groups = JSON.parse(JSON.stringify(DEFAULT_GROUPS));
   curList = viewList();
   let n = state.cols * state.rows;
   if (state.view.t === "board") while (state.symbols.length < n) state.symbols.push(DEFAULT_SYMBOLS[state.symbols.length % DEFAULT_SYMBOLS.length]);
