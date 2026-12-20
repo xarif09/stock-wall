@@ -55,6 +55,15 @@
   #side .side-foot button { width: 100%; }
   #grid { flex: 1; min-width: 0; min-height: 0; display: grid; gap: 4px; padding: 4px; }
   #grid .empty { grid-column: 1 / -1; grid-row: 1 / -1; display: grid; place-items: center; text-align: center; color: var(--muted); line-height: 1.7; padding: 20px; }
+  #suggest { position: fixed; z-index: 50; min-width: 260px; max-width: 360px; background: var(--panel); border: 1px solid var(--muted);
+             border-radius: 5px; box-shadow: 0 8px 24px rgba(0,0,0,.45); padding: 3px; }
+  #suggest[hidden] { display: none; }
+  #suggest .opt { display: flex; align-items: baseline; gap: 10px; padding: 5px 8px; border-radius: 3px; cursor: pointer; }
+  #suggest .opt b { font-family: var(--mono); font-size: 13px; flex: none; }
+  #suggest .opt span { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #suggest .opt.on, #suggest .opt:hover { background: var(--accent); color: #111; }
+  #suggest .opt.on span, #suggest .opt:hover span { color: #111; }
+  #suggest .hint { padding: 4px 8px 2px; font-size: 11px; color: var(--muted); border-top: 1px solid var(--line); margin-top: 3px; }
   .cell-head .star.on { color: var(--accent); }
   .cell-head input[readonly] { cursor: default; }
   @media (max-width: 700px) { #side { position: absolute; z-index: 10; top: 0; bottom: 0; box-shadow: 0 0 30px rgba(0,0,0,.5); } .main { position: relative; } }
@@ -123,8 +132,6 @@
   <aside id="side" aria-label="กลุ่มหุ้น"></aside>
   <main id="grid"></main>
 </div>
-
-<datalist id="sym-list"></datalist>
 
 <dialog id="dlg-symbols">
   <h2>รายชื่อหุ้น</h2>
@@ -256,6 +263,57 @@ function normalize(v) {
   if (!v.includes(":") && THAI.has(v) && !KNOWN.has(v)) return "SET:" + v;
   return v;
 }
+// รายการตัวเลือกใต้ช่องพิมพ์ชื่อหุ้น: ชื่อย่อที่ขึ้นต้นตรงกันมาก่อน แล้วตามด้วยชื่อบริษัท
+const Suggest = (() => {
+  const box = document.createElement("div"); box.id = "suggest"; box.hidden = true;
+  document.addEventListener("DOMContentLoaded", () => document.body.append(box));
+  let items = [], active = -1, pick = null;
+  const esc = t => String(t).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
+  function rank(q) {
+    const qq = q.replace(/^SET:/, "");
+    const hits = [];
+    CATALOG.forEach(([code, name], k) => {
+      const tick = code.slice(code.indexOf(":") + 1), nm = name.toUpperCase();
+      const score = tick === qq ? 0 : tick.startsWith(qq) ? 1 : (nm.startsWith(qq) || nm.includes(" " + qq)) ? 2 : (qq.length >= 3 && nm.includes(qq)) ? 3 : -1;
+      if (score >= 0) hits.push([score, k, code, name]);
+    });
+    hits.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const out = hits.slice(0, 7).map(h => [h[2], h[3]]);
+    if (/^[A-Z0-9.\-]+$/.test(qq)) {   // ชื่อที่ไม่อยู่ในรายการ ยังเลือกตลาดได้เอง
+      if (!out.some(o => o[0] === "SET:" + qq)) out.push(["SET:" + qq, "หาชื่อนี้ในตลาดหุ้นไทย"]);
+      if (!q.startsWith("SET:") && !out.some(o => o[0] === qq)) out.push([qq, "หาชื่อนี้ในตลาดสหรัฐและอื่นๆ"]);
+    }
+    return out;
+  }
+  function draw() {
+    box.innerHTML = items.map((it, k) => '<div class="opt' + (k === active ? " on" : "") + '" data-k="' + k + '"><b>' + esc(it[0]) + "</b><span>" + esc(it[1]) + "</span></div>").join("") +
+      '<div class="hint">↑ ↓ เลือก · Enter ยืนยัน · Esc ยกเลิก</div>';
+  }
+  function hide() { box.hidden = true; items = []; active = -1; }
+  function show(input, onPick) {
+    const q = input.value.trim().toUpperCase();
+    if (!q) return hide();
+    items = rank(q); active = -1; pick = onPick;
+    if (!items.length) return hide();
+    const r = input.getBoundingClientRect();
+    box.style.left = Math.max(4, Math.min(r.left, innerWidth - 370)) + "px"; box.style.top = (r.bottom + 3) + "px";
+    box.hidden = false; draw();
+  }
+  box.addEventListener("mousedown", e => {
+    const o = e.target.closest(".opt"); if (!o) return;
+    e.preventDefault(); const it = items[+o.dataset.k], fn = pick; hide(); fn(it[0]);
+  });
+  function onKey(e) {
+    if (box.hidden) return false;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault(); active = Math.max(-1, Math.min(items.length - 1, active + (e.key === "ArrowDown" ? 1 : -1))); draw(); return true;
+    }
+    if (e.key === "Enter" && active >= 0) { e.preventDefault(); const it = items[active], fn = pick; hide(); fn(it[0]); return true; }
+    if (e.key === "Enter" || e.key === "Escape") hide();
+    return false;
+  }
+  return { show, hide, onKey };
+})();
 function clearHead(cell) { for (const k of ["nameEl", "priceEl", "curEl", "chgEl"]) cell[k].textContent = ""; cell.chgEl.className = "chg"; cell.legend.textContent = ""; }
 
 /* ---------- คำนวณอินดิเคเตอร์ ---------- */
@@ -310,7 +368,7 @@ const fmtVol = v => v >= 1e9 ? (v / 1e9).toFixed(2) + "B" : v >= 1e6 ? (v / 1e6)
 /* ---------- ช่องกราฟ ---------- */
 function makeCell(i) {
   const el = document.createElement("section"); el.className = "cell";
-  el.innerHTML = '<div class="cell-head"><input aria-label="ชื่อหุ้นช่องที่ ' + (i + 1) + '" title="พิมพ์ชื่อย่อหรือชื่อบริษัท แล้วเลือกจากรายการ หรือกด Enter" id="sym-' + i + '" spellcheck="false" list="sym-list" autocomplete="off" placeholder="ค้นหาหุ้น">' +
+  el.innerHTML = '<div class="cell-head"><input aria-label="ชื่อหุ้นช่องที่ ' + (i + 1) + '" title="พิมพ์ชื่อย่อหรือชื่อบริษัท แล้วเลือกจากรายการ หรือกด Enter" id="sym-' + i + '" spellcheck="false" autocomplete="off" placeholder="ค้นหาหุ้น">' +
     '<span class="name"></span><span class="price"></span><span class="cur"></span><span class="chg"></span><button type="button" class="star" title="เพิ่ม/เอาออกจากรายการโปรด">☆</button><button type="button" class="max-btn" title="ขยาย/ย่อกราฟนี้">⤢</button></div>' +
     '<div class="chart"><div class="legend"></div><div class="msg"></div></div>';
   const cell = { i, el, input: el.querySelector("input"), nameEl: el.querySelector(".name"), priceEl: el.querySelector(".price"), curEl: el.querySelector(".cur"),
@@ -329,12 +387,14 @@ function makeCell(i) {
       buildChart(cell); loadAll();
     }
   };
+  const choose = code => { cell.input.value = code; apply(); cell.input.blur(); };
+  cell.input.addEventListener("input", () => { if (!cell.input.readOnly) Suggest.show(cell.input, choose); });
   cell.input.addEventListener("keydown", e => {
+    if (Suggest.onKey(e)) return;
     if (e.key === "Enter") { apply(); cell.input.blur(); }
     if (e.key === "Escape") { cell.input.value = curList[i]; cell.input.blur(); }
   });
-  cell.input.addEventListener("blur", apply);
-  cell.input.addEventListener("change", apply);   // เลือกจากรายการค้นหา
+  cell.input.addEventListener("blur", () => { Suggest.hide(); apply(); });
   cell.input.addEventListener("focus", () => cell.input.select());
   const star = el.querySelector(".star");
   const drawStar = () => { const on = state.favs.includes(curList[i]); star.textContent = on ? "★" : "☆"; star.classList.toggle("on", on); };
@@ -720,7 +780,6 @@ $("settings-save").addEventListener("click", () => {
 document.addEventListener("visibilitychange", () => { if (!document.hidden) loadAll(); });
 
 function tick() { $("clock").textContent = new Date().toLocaleTimeString("th-TH", { hour12: false }) + " น."; }
-$("sym-list").innerHTML = CATALOG.map(([c, n]) => '<option value="' + c + '">' + n.replace(/&/g, "&amp;") + '</option>').join("");
 tick(); setInterval(tick, 1000);
 if (!state.view || !state.view.t) state.view = { t: "board" };
 if (!Array.isArray(state.favs)) state.favs = [];
