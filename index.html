@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>กระดานกราฟหุ้น</title>
+<style>
+  /* layout: แถบควบคุมบางๆ ด้านบน + ตารางกราฟเต็มจอ ไม่มีการเลื่อนหน้า */
+  :root {
+    --bg: #0b0f14; --panel: #121820; --line: #232c38; --grid: #19212b;
+    --text: #dbe3ec; --muted: #8493a5; --accent: #f2a900;
+    --up: #1fb980; --down: #f0524f;
+    --font: "IBM Plex Sans Thai", "Noto Sans Thai", "Leelawadee UI", Tahoma, system-ui, sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+    color-scheme: dark;
+  }
+  :root[data-theme="light"] {
+    --bg: #eef1f4; --panel: #ffffff; --line: #d3dae2; --grid: #edf0f3;
+    --text: #17202b; --muted: #5d6b7b; --accent: #b97800;
+    --up: #0c9463; --down: #d63b38;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--font); font-size: 14px;
+         display: flex; flex-direction: column; overflow: hidden; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 6px 12px;
+           background: var(--panel); border-bottom: 1px solid var(--line); }
+  h1 { font-size: 15px; margin: 0; font-weight: 600; }
+  h1 span { color: var(--accent); }
+  .group { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+  .label, .group > label { color: var(--muted); font-size: 12px; margin-right: 2px; }
+  .spacer { flex: 1; }
+  #clock, #status { font-family: var(--mono); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  button, select, input, textarea { font: inherit; color: var(--text); background: var(--bg);
+           border: 1px solid var(--line); border-radius: 4px; }
+  button, select { padding: 4px 9px; cursor: pointer; }
+  button:hover, select:hover { border-color: var(--muted); }
+  button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #111; font-weight: 600; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  #grid { flex: 1; min-height: 0; display: grid; gap: 4px; padding: 4px; }
+  .cell { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--panel);
+          border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+  .cell-head { display: flex; align-items: center; gap: 6px; padding: 2px 4px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  .cell-head input { width: 9.5em; flex: none; border-color: transparent; background: transparent; font-family: var(--mono);
+          font-size: 13px; font-weight: 600; padding: 2px 4px; text-transform: uppercase; }
+  .cell-head input:hover, .cell-head input:focus { border-color: var(--line); background: var(--bg); }
+  .cell-head .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: 12px; }
+  .cell-head .price { font-family: var(--mono); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .cell-head .chg { font-family: var(--mono); font-size: 12px; padding: 1px 6px; border-radius: 3px; font-variant-numeric: tabular-nums; }
+  .chg.up { background: color-mix(in srgb, var(--up) 22%, transparent); color: var(--up); }
+  .chg.down { background: color-mix(in srgb, var(--down) 22%, transparent); color: var(--down); }
+  .cell-head button { padding: 1px 7px; font-size: 13px; line-height: 1.3; border-color: transparent; background: transparent; color: var(--muted); }
+  .cell-head button:hover { color: var(--text); border-color: var(--line); }
+  .chart { flex: 1; min-height: 0; position: relative; }
+  .legend { position: absolute; left: 6px; top: 4px; z-index: 3; pointer-events: none; font-family: var(--mono);
+            font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; display: flex; flex-wrap: wrap; gap: 0 8px; right: 64px; }
+  .legend b { font-weight: 500; color: var(--text); }
+  .msg { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; text-align: center; padding: 14px;
+         color: var(--muted); font-size: 13px; line-height: 1.6; background: var(--panel); }
+  .msg[hidden] { display: none; }
+  .msg button { margin-top: 6px; }
+  #grid.solo { grid-template-columns: 1fr !important; grid-template-rows: 1fr !important; }
+  #grid.solo .cell:not(.max) { display: none; }
+
+  dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 6px;
+           padding: 18px; width: min(560px, calc(100% - 32px)); }
+  dialog::backdrop { background: rgba(0,0,0,.6); }
+  dialog h2 { margin: 0 0 6px; font-size: 16px; }
+  dialog p, dialog li { color: var(--muted); font-size: 13px; line-height: 1.6; }
+  dialog p { margin: 0 0 10px; } dialog ol { margin: 0 0 10px; padding-left: 20px; }
+  dialog code { font-family: var(--mono); color: var(--text); }
+  dialog a { color: var(--accent); }
+  textarea, dialog input[type="url"], dialog input[type="number"] { width: 100%; padding: 8px; font-family: var(--mono); font-size: 13px; }
+  textarea { height: 240px; resize: vertical; }
+  .field { display: grid; gap: 4px; margin-bottom: 10px; } .field label { font-size: 12px; color: var(--muted); }
+  .dlg-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+  .primary { background: var(--accent); border-color: var(--accent); color: #111; font-weight: 600; }
+  .credit { font-size: 11px; color: var(--muted); } .credit a { color: inherit; }
+</style>
+</head>
+<body>
+<header>
+  <h1><span>▮</span> กระดานกราฟหุ้น</h1>
+  <div class="group" id="layouts" role="group" aria-label="จำนวนกราฟ"><span class="label">จัดจอ</span></div>
+  <div class="group" id="intervals" role="group" aria-label="ช่วงเวลา"><span class="label">ช่วงเวลา</span></div>
+  <div class="group" id="indicators" role="group" aria-label="อินดิเคเตอร์"><span class="label">อินดิเคเตอร์</span></div>
+  <div class="group">
+    <label for="style">รูปแบบ</label>
+    <select id="style"><option value="candle">แท่งเทียน</option><option value="line">เส้น</option><option value="area">พื้นที่</option></select>
+  </div>
+  <div class="spacer"></div>
+  <span id="status"></span>
+  <span id="clock" title="เวลาเครื่องนี้"></span>
+  <button id="btn-symbols" type="button">รายชื่อหุ้น</button>
+  <button id="btn-settings" type="button">ตั้งค่า</button>
+  <button id="btn-theme" type="button">สว่าง/มืด</button>
+  <button id="btn-full" type="button">เต็มจอ</button>
+</header>
+
+<main id="grid"></main>
+
+<dialog id="dlg-symbols">
+  <h2>รายชื่อหุ้น</h2>
+  <p>บรรทัดละ 1 ตัว เรียงตามช่องบนจอ ตัวอย่าง: หุ้นไทย <code>SET:PTT</code> · ดัชนี <code>SET:SET</code> · หุ้นสหรัฐ <code>AAPL</code> ·
+     คริปโต <code>BTCUSDT</code> · ทองคำ <code>OANDA:XAUUSD</code> · ค่าเงิน <code>FX:USDTHB</code> · หรือใช้รหัสของ Yahoo ตรงๆ เช่น <code>^GSPC</code>, <code>GC=F</code></p>
+  <textarea id="symbols-text" spellcheck="false" aria-label="รายชื่อหุ้น"></textarea>
+  <div class="dlg-actions">
+    <button type="button" data-close>ยกเลิก</button>
+    <button id="symbols-save" type="button" class="primary">บันทึก</button>
+  </div>
+</dialog>
+
+<dialog id="dlg-settings">
+  <h2>ตั้งค่าแหล่งข้อมูล</h2>
+  <p>คริปโตดึงจาก Binance ได้ทันที ส่วนหุ้น ทองคำ และค่าเงิน ดึงจาก Yahoo Finance ผ่าน Google Apps Script ของคุณเอง (ฟรี) ตั้งครั้งเดียว:</p>
+  <ol>
+    <li>เปิด <a href="https://script.new" target="_blank" rel="noopener">script.new</a> แล้ววางโค้ดจากไฟล์ <code>Code.gs</code></li>
+    <li>กด Deploy › New deployment › Web app เลือก Execute as: <b>Me</b> และ Who has access: <b>Anyone</b></li>
+    <li>คัดลอก URL ที่ลงท้ายด้วย <code>/exec</code> มาวางด้านล่าง</li>
+  </ol>
+  <div class="field"><label for="api-url">URL ของ Apps Script</label>
+    <input id="api-url" type="url" placeholder="https://script.google.com/macros/s/…/exec"></div>
+  <div class="field"><label for="refresh-sec">อัปเดตราคาหุ้นทุกกี่วินาที (30 ถึง 600)</label>
+    <input id="refresh-sec" type="number" min="30" max="600" step="5"></div>
+  <p class="credit">กราฟวาดด้วย <a href="https://www.tradingview.com/lightweight-charts/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> · ราคาหุ้นไทยจาก Yahoo ดีเลย์ราว 15 นาที</p>
+  <div class="dlg-actions">
+    <button type="button" data-close>ยกเลิก</button>
+    <button id="settings-save" type="button" class="primary">บันทึก</button>
+  </div>
+</dialog>
+
+<script src="lightweight-charts.js"></script>
+<script src="config.js"></script>
+<script>
+"use strict";
+const LC = LightweightCharts;
+const CONFIG = window.STOCK_WALL_CONFIG || {};
+const LAYOUTS = [[1,1],[2,1],[2,2],[3,2],[3,3],[4,3],[4,4],[5,4],[6,4]];
+const INTERVALS = [["1m","1น."],["5m","5น."],["15m","15น."],["1h","1ชม."],["1d","วัน"],["1w","สัปดาห์"],["1M","เดือน"]];
+const YAHOO_IV = { "1m":"1m", "5m":"5m", "15m":"15m", "1h":"60m", "1d":"1d", "1w":"1wk", "1M":"1mo" };
+const INDICATORS = [["vol","Vol"],["ema20","EMA20"],["ema50","EMA50"],["ema200","EMA200"],["bb","BB"],["rsi","RSI"],["macd","MACD"]];
+const IND_COLOR = { ema20: "#f2a900", ema50: "#4c9bf5", ema200: "#c678dd", bb: "#7f8ea3", rsi: "#b58cf0", macd: "#4c9bf5", signal: "#f08a4b" };
+const DEFAULT_SYMBOLS = ["SET:SET","SET:PTT","SET:AOT","SET:KBANK","AAPL","NVDA","OANDA:XAUUSD","FX:USDTHB","BTCUSDT",
+  "SET:CPALL","SET:ADVANC","SET:DELTA","SET:GULF","SET:SCB","SET:BDMS","SET:PTTEP","TSLA","MSFT","GOOGL","AMZN","META","SPY","ETHUSDT","SOLUSDT"];
+const KEY = "stock-wall-v2";
+const TZ_SHIFT = -new Date().getTimezoneOffset() * 60;   // แสดงเวลาตามเครื่องผู้ใช้
+const BINANCE_REST = "https://data-api.binance.vision/api/v3";
+const BINANCE_WS = "wss://data-stream.binance.vision/stream?streams=";
+
+let state = { cols: 3, rows: 3, interval: "1d", style: "candle", theme: "dark",
+  ind: { vol: true, ema20: true, ema50: true, ema200: false, bb: false, rsi: false, macd: false },
+  symbols: DEFAULT_SYMBOLS.slice(), api: "", refresh: 60 };
+try { const s = JSON.parse(localStorage.getItem(KEY) || "{}"); Object.assign(state, s, { ind: Object.assign(state.ind, s.ind) }); } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
+const apiUrl = () => (state.api || CONFIG.api || "").trim();
+
+const $ = id => document.getElementById(id);
+const grid = $("grid");
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+let cells = [];
+let ws = null, wsTimer = null, pollTimer = null, loadSeq = 0;
+
+/* ---------- สัญลักษณ์ ---------- */
+function resolve(raw) {
+  const s = raw.toUpperCase().trim();
+  const k = s.indexOf(":");
+  const ex = k > 0 ? s.slice(0, k) : "", t = k > 0 ? s.slice(k + 1) : s;
+  if (ex === "BINANCE" || (!ex && /^[A-Z0-9]{2,12}USDT$/.test(t))) return { src: "binance", code: t };
+  if (ex === "SET") return { src: "yahoo", code: t === "SET" ? "^SET.BK" : t + ".BK" };
+  if (["OANDA","FX","FX_IDC","FOREX","TVC"].includes(ex)) {
+    if (t === "XAUUSD" || t === "GOLD") return { src: "yahoo", code: "GC=F" };
+    if (t === "XAGUSD" || t === "SILVER") return { src: "yahoo", code: "SI=F" };
+    return { src: "yahoo", code: t + "=X" };
+  }
+  return { src: "yahoo", code: t };
+}
+
+/* ---------- คำนวณอินดิเคเตอร์ ---------- */
+function ema(vals, n) {
+  const out = new Array(vals.length).fill(null); if (vals.length < n) return out;
+  let s = 0; for (let i = 0; i < n; i++) s += vals[i];
+  let e = s / n; out[n - 1] = e; const k = 2 / (n + 1);
+  for (let i = n; i < vals.length; i++) { e = vals[i] * k + e * (1 - k); out[i] = e; }
+  return out;
+}
+function rsi(vals, n = 14) {
+  const out = new Array(vals.length).fill(null); if (vals.length <= n) return out;
+  let g = 0, l = 0;
+  for (let i = 1; i <= n; i++) { const d = vals[i] - vals[i - 1]; if (d > 0) g += d; else l -= d; }
+  g /= n; l /= n; out[n] = l === 0 ? 100 : 100 - 100 / (1 + g / l);
+  for (let i = n + 1; i < vals.length; i++) {
+    const d = vals[i] - vals[i - 1];
+    g = (g * (n - 1) + Math.max(d, 0)) / n; l = (l * (n - 1) + Math.max(-d, 0)) / n;
+    out[i] = l === 0 ? 100 : 100 - 100 / (1 + g / l);
+  }
+  return out;
+}
+function macd(vals) {
+  const a = ema(vals, 12), b = ema(vals, 26);
+  const line = vals.map((_, i) => a[i] != null && b[i] != null ? a[i] - b[i] : null);
+  const start = line.findIndex(x => x != null);
+  const sig = new Array(vals.length).fill(null);
+  if (start >= 0) ema(line.slice(start), 9).forEach((x, i) => sig[start + i] = x);
+  return { line, sig, hist: line.map((x, i) => x != null && sig[i] != null ? x - sig[i] : null) };
+}
+function bollinger(vals, n = 20, m = 2) {
+  const up = new Array(vals.length).fill(null), lo = up.slice();
+  for (let i = n - 1; i < vals.length; i++) {
+    let s = 0; for (let j = i - n + 1; j <= i; j++) s += vals[j];
+    const mean = s / n; let q = 0; for (let j = i - n + 1; j <= i; j++) q += (vals[j] - mean) ** 2;
+    const sd = Math.sqrt(q / n); up[i] = mean + m * sd; lo[i] = mean - m * sd;
+  }
+  return { up, lo };
+}
+const toLine = (bars, arr) => { const o = []; for (let i = 0; i < bars.length; i++) if (arr[i] != null) o.push({ time: bars[i].time, value: arr[i] }); return o; };
+
+/* ---------- รูปแบบตัวเลข ---------- */
+function precisionFor(info, p) {
+  if (!isFinite(p)) return 2;
+  if (info.code.endsWith("=X")) return p > 20 ? 3 : 4;
+  if (info.src === "binance") return p >= 1000 ? 2 : p >= 1 ? 3 : p >= 0.01 ? 5 : 8;
+  return p >= 1 ? 2 : 4;
+}
+const fmt = (x, d) => x == null || !isFinite(x) ? "–" : x.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+const fmtVol = v => v >= 1e9 ? (v / 1e9).toFixed(2) + "B" : v >= 1e6 ? (v / 1e6).toFixed(2) + "M" : v >= 1e3 ? (v / 1e3).toFixed(1) + "K" : String(Math.round(v));
+
+/* ---------- ช่องกราฟ ---------- */
+function makeCell(i) {
+  const el = document.createElement("section"); el.className = "cell";
+  el.innerHTML = '<div class="cell-head"><input aria-label="ชื่อหุ้นช่องที่ ' + (i + 1) + '" title="พิมพ์ชื่อหุ้นแล้วกด Enter" id="sym-' + i + '" spellcheck="false">' +
+    '<span class="name"></span><span class="price"></span><span class="chg"></span><button type="button" title="ขยาย/ย่อกราฟนี้">⤢</button></div>' +
+    '<div class="chart"><div class="legend"></div><div class="msg"></div></div>';
+  const cell = { i, el, input: el.querySelector("input"), nameEl: el.querySelector(".name"), priceEl: el.querySelector(".price"),
+    chgEl: el.querySelector(".chg"), box: el.querySelector(".chart"), legend: el.querySelector(".legend"), msg: el.querySelector(".msg"),
+    bars: [], meta: {}, chart: null, s: {}, fitted: false, info: resolve(state.symbols[i]), calc: {} };
+  cell.input.value = state.symbols[i];
+  const apply = () => {
+    const v = cell.input.value.trim().toUpperCase();
+    if (!v) { cell.input.value = state.symbols[i]; return; }
+    cell.input.value = v;
+    if (v !== state.symbols[i]) {
+      state.symbols[i] = v; save(); cell.info = resolve(v); cell.bars = []; cell.meta = {}; cell.fitted = false;
+      buildChart(cell); loadAll();
+    }
+  };
+  cell.input.addEventListener("keydown", e => {
+    if (e.key === "Enter") { apply(); cell.input.blur(); }
+    if (e.key === "Escape") { cell.input.value = state.symbols[i]; cell.input.blur(); }
+  });
+  cell.input.addEventListener("blur", apply);
+  el.querySelector("button").addEventListener("click", () => {
+    const on = !el.classList.contains("max");
+    cells.forEach(c => c.el.classList.remove("max"));
+    el.classList.toggle("max", on); grid.classList.toggle("solo", on);
+  });
+  return cell;
+}
+
+function showMsg(cell, html) { cell.msg.hidden = !html; cell.msg.innerHTML = html || ""; }
+
+function buildChart(cell) {
+  if (cell.chart) { cell.chart.remove(); cell.chart = null; }
+  const intraday = !["1d","1w","1M"].includes(state.interval);
+  const up = css("--up"), down = css("--down");
+  const chart = LC.createChart(cell.box, {
+    autoSize: true,
+    layout: { background: { type: "solid", color: css("--panel") }, textColor: css("--muted"), fontSize: 11,
+              attributionLogo: false, panes: { separatorColor: css("--line"), separatorHoverColor: css("--line") } },
+    grid: { vertLines: { color: css("--grid") }, horzLines: { color: css("--grid") } },
+    rightPriceScale: { borderColor: css("--line") },
+    timeScale: { borderColor: css("--line"), timeVisible: intraday, secondsVisible: false, rightOffset: 4 },
+    crosshair: { mode: 0 },
+    localization: { locale: "th-TH-u-ca-gregory" }
+  });
+  const quiet = { priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false };
+  const s = {};
+  if (state.style === "candle") s.main = chart.addSeries(LC.CandlestickSeries, { upColor: up, downColor: down, borderVisible: false, wickUpColor: up, wickDownColor: down });
+  else if (state.style === "line") s.main = chart.addSeries(LC.LineSeries, { color: css("--accent"), lineWidth: 2 });
+  else s.main = chart.addSeries(LC.AreaSeries, { lineColor: css("--accent"), lineWidth: 2,
+        topColor: css("--accent") + "55", bottomColor: css("--accent") + "05" });
+  if (state.ind.vol) {
+    s.vol = chart.addSeries(LC.HistogramSeries, { priceFormat: { type: "volume" }, priceScaleId: "", ...quiet });
+    s.vol.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
+    s.main.priceScale().applyOptions({ scaleMargins: { top: 0.08, bottom: 0.2 } });
+  }
+  for (const k of ["ema20","ema50","ema200"]) if (state.ind[k]) s[k] = chart.addSeries(LC.LineSeries, { color: IND_COLOR[k], lineWidth: 1, ...quiet });
+  if (state.ind.bb) for (const k of ["bbUp","bbLo"]) s[k] = chart.addSeries(LC.LineSeries, { color: IND_COLOR.bb, lineWidth: 1, lineStyle: 2, ...quiet });
+  let pane = 1;
+  if (state.ind.rsi) {
+    s.rsi = chart.addSeries(LC.LineSeries, { color: IND_COLOR.rsi, lineWidth: 1, priceLineVisible: false,
+      priceFormat: { type: "price", precision: 1, minMove: 0.1 } }, pane);
+    for (const lv of [70, 30]) s.rsi.createPriceLine({ price: lv, color: css("--muted"), lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
+    pane++;
+  }
+  if (state.ind.macd) {
+    s.macdHist = chart.addSeries(LC.HistogramSeries, { ...quiet }, pane);
+    s.macd = chart.addSeries(LC.LineSeries, { color: IND_COLOR.macd, lineWidth: 1, ...quiet }, pane);
+    s.macdSig = chart.addSeries(LC.LineSeries, { color: IND_COLOR.signal, lineWidth: 1, ...quiet }, pane);
+  }
+  const panes = chart.panes();
+  panes.forEach((p, k) => p.setStretchFactor(k === 0 ? 3.2 : 1));
+  chart.subscribeCrosshairMove(param => drawLegend(cell, param && param.time != null ? param.time : null));
+  cell.chart = chart; cell.s = s; cell.fitted = false;
+  if (cell.bars.length) paint(cell);
+}
+
+function paint(cell) {
+  const { bars, s, info } = cell; if (!cell.chart || !bars.length) return;
+  const up = css("--up"), down = css("--down");
+  const closes = bars.map(b => b.close);
+  const prec = precisionFor(info, closes[closes.length - 1]);
+  cell.prec = prec;
+  s.main.applyOptions({ priceFormat: { type: "price", precision: prec, minMove: 1 / 10 ** prec } });
+  s.main.setData(state.style === "candle" ? bars : bars.map(b => ({ time: b.time, value: b.close })));
+  if (s.vol) s.vol.setData(bars.map(b => ({ time: b.time, value: b.volume, color: (b.close >= b.open ? up : down) + "66" })));
+  const calc = cell.calc = {};
+  for (const [k, n] of [["ema20", 20], ["ema50", 50], ["ema200", 200]]) if (s[k]) { calc[k] = ema(closes, n); s[k].setData(toLine(bars, calc[k])); }
+  if (s.bbUp) { const b = bollinger(closes); calc.bbUp = b.up; calc.bbLo = b.lo; s.bbUp.setData(toLine(bars, b.up)); s.bbLo.setData(toLine(bars, b.lo)); }
+  if (s.rsi) { calc.rsi = rsi(closes); s.rsi.setData(toLine(bars, calc.rsi)); }
+  if (s.macd) {
+    const m = macd(closes); calc.macd = m.line; calc.macdSig = m.sig;
+    s.macd.setData(toLine(bars, m.line)); s.macdSig.setData(toLine(bars, m.sig));
+    s.macdHist.setData(toLine(bars, m.hist).map(p => ({ ...p, color: (p.value >= 0 ? up : down) + "88" })));
+  }
+  if (!cell.fitted) {
+    const visible = Math.max(40, Math.min(160, Math.round(cell.box.clientWidth / 7)));
+    cell.chart.timeScale().setVisibleLogicalRange({ from: bars.length - visible, to: bars.length + 3 });
+    cell.fitted = true;
+  }
+  drawHead(cell); drawLegend(cell, null);
+}
+
+function drawHead(cell) {
+  const { bars, meta } = cell; if (!bars.length) return;
+  const last = bars[bars.length - 1].close;
+  const price = last;
+  let prev = meta.prev;
+  if (prev == null) prev = bars.length > 1 ? bars[bars.length - 2].close : null;
+  cell.nameEl.textContent = meta.name || ""; cell.nameEl.title = meta.name || "";
+  cell.priceEl.textContent = fmt(price, cell.prec);
+  if (meta.pct != null || prev) {
+    const pct = meta.pct != null ? meta.pct : (price - prev) / prev * 100;
+    cell.chgEl.textContent = (pct >= 0 ? "+" : "") + pct.toFixed(2) + "%";
+    cell.chgEl.className = "chg " + (pct >= 0 ? "up" : "down");
+  } else { cell.chgEl.textContent = ""; cell.chgEl.className = "chg"; }
+}
+
+function drawLegend(cell, time) {
+  const { bars, calc } = cell; if (!bars.length) { cell.legend.textContent = ""; return; }
+  let i = bars.length - 1;
+  if (time != null) { // ค้นแบบทวิภาค
+    let lo = 0, hi = bars.length - 1;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (bars[mid].time < time) lo = mid + 1; else hi = mid; }
+    i = lo;
+  }
+  const b = bars[i], d = cell.prec;
+  const col = b.close >= b.open ? css("--up") : css("--down");
+  const part = (label, val, color) => '<span>' + label + ' <b' + (color ? ' style="color:' + color + '"' : "") + '>' + val + '</b></span>';
+  let h = part("O", fmt(b.open, d), col) + part("H", fmt(b.high, d), col) + part("L", fmt(b.low, d), col) + part("C", fmt(b.close, d), col);
+  if (state.ind.vol) h += part("Vol", fmtVol(b.volume));
+  for (const [k, label] of [["ema20","EMA20"],["ema50","EMA50"],["ema200","EMA200"]]) if (calc[k] && calc[k][i] != null) h += part(label, fmt(calc[k][i], d), IND_COLOR[k]);
+  if (calc.rsi && calc.rsi[i] != null) h += part("RSI", calc.rsi[i].toFixed(1), IND_COLOR.rsi);
+  if (calc.macd && calc.macd[i] != null) h += part("MACD", calc.macd[i].toFixed(d), IND_COLOR.macd);
+  cell.legend.innerHTML = h;
+}
+
+/* ---------- โหลดข้อมูล ---------- */
+async function loadYahoo(seq) {
+  const list = cells.filter(c => c.info.src === "yahoo");
+  if (!list.length) return;
+  const api = apiUrl();
+  if (!api) {
+    list.forEach(c => showMsg(c, 'หุ้นตัวนี้ต้องตั้งค่าตัวดึงราคาก่อน (ฟรี ทำครั้งเดียว)<br><button type="button" class="open-settings">เปิดหน้าตั้งค่า</button>'));
+    return;
+  }
+  const codes = [...new Set(list.map(c => c.info.code))];
+  let data;
+  try {
+    const r = await fetch(api + (api.includes("?") ? "&" : "?") + "i=" + YAHOO_IV[state.interval] + "&s=" + encodeURIComponent(codes.join(",")));
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    data = await r.json();
+  } catch (err) {
+    if (seq !== loadSeq) return;
+    list.forEach(c => { if (!c.bars.length) showMsg(c, "ดึงราคาไม่สำเร็จ ตรวจ URL ในหน้าตั้งค่า และตรวจว่า Deploy แบบ Anyone<br><small>" + String(err.message).replace(/[<&]/g, "") + "</small>"); });
+    throw err;
+  }
+  if (seq !== loadSeq) return;
+  for (const c of list) {
+    const d = data[c.info.code];
+    if (!d || d.error || !d.t || !d.t.length) {
+      showMsg(c, "ไม่พบข้อมูลของ " + c.info.code.replace(/[<&]/g, "") + "<br><small>" + String((d && d.error) || "ตรวจชื่อย่ออีกครั้ง").replace(/[<&]/g, "") + "</small>");
+      continue;
+    }
+    c.bars = d.t.map((t, k) => ({ time: t + TZ_SHIFT, open: d.o[k], high: d.h[k], low: d.l[k], close: d.c[k], volume: d.v[k] }));
+    c.meta = { name: d.name, prev: d.prev };
+    showMsg(c, ""); paint(c);
+  }
+}
+
+async function loadBinance(seq) {
+  const list = cells.filter(c => c.info.src === "binance");
+  const codes = [...new Set(list.map(c => c.info.code))];
+  await Promise.all(codes.map(async code => {
+    const mine = list.filter(c => c.info.code === code);
+    try {
+      const [kr, tr] = await Promise.all([
+        fetch(BINANCE_REST + "/klines?symbol=" + code + "&interval=" + state.interval + "&limit=1000"),
+        fetch(BINANCE_REST + "/ticker/24hr?symbol=" + code)]);
+      if (!kr.ok) throw new Error(kr.status === 400 ? "ไม่มีคู่เหรียญนี้ใน Binance" : "HTTP " + kr.status);
+      const k = await kr.json(), t = tr.ok ? await tr.json() : {};
+      if (seq !== loadSeq) return;
+      const bars = k.map(r => ({ time: r[0] / 1000 + TZ_SHIFT, open: +r[1], high: +r[2], low: +r[3], close: +r[4], volume: +r[5] }));
+      mine.forEach(c => { c.bars = bars.slice(); c.meta = { name: "Binance", pct: t.priceChangePercent != null ? +t.priceChangePercent : null }; showMsg(c, ""); paint(c); });
+    } catch (err) {
+      if (seq !== loadSeq) return;
+      mine.forEach(c => { if (!c.bars.length) showMsg(c, "ดึงราคาคริปโตไม่สำเร็จ<br><small>" + String(err.message).replace(/[<&]/g, "") + "</small>"); });
+    }
+  }));
+  openSocket(codes);
+}
+
+function openSocket(codes) {
+  clearTimeout(wsTimer);
+  if (ws) { ws.onclose = null; ws.close(); ws = null; }
+  if (!codes.length) return;
+  const seq = loadSeq;
+  try { ws = new WebSocket(BINANCE_WS + codes.map(c => c.toLowerCase() + "@kline_" + state.interval).join("/")); } catch (e) { return; }
+  ws.onmessage = ev => {
+    let k; try { k = JSON.parse(ev.data).data.k; } catch (e) { return; }
+    const bar = { time: k.t / 1000 + TZ_SHIFT, open: +k.o, high: +k.h, low: +k.l, close: +k.c, volume: +k.v };
+    cells.forEach(c => {
+      if (c.info.src !== "binance" || c.info.code !== k.s || !c.bars.length) return;
+      const last = c.bars[c.bars.length - 1];
+      if (bar.time === last.time) c.bars[c.bars.length - 1] = bar; else if (bar.time > last.time) c.bars.push(bar); else return;
+      if (!c.dirty) { c.dirty = true; setTimeout(() => { c.dirty = false; paint(c); }, 1000); }
+    });
+  };
+  ws.onclose = () => { if (seq === loadSeq) wsTimer = setTimeout(() => openSocket(codes), 15000); };
+  ws.onerror = () => {};
+}
+
+async function loadAll() {
+  const seq = ++loadSeq;
+  clearTimeout(pollTimer);
+  $("status").textContent = "กำลังโหลด…";
+  let ok = true;
+  await Promise.all([loadYahoo(seq).catch(() => { ok = false; }), loadBinance(seq)]);
+  if (seq !== loadSeq) return;
+  $("status").textContent = (ok ? "อัปเดต " : "โหลดไม่สำเร็จ ") + new Date().toLocaleTimeString("th-TH", { hour12: false });
+  pollTimer = setTimeout(pollYahoo, Math.max(30, +state.refresh || 60) * 1000);
+}
+async function pollYahoo() {
+  const seq = loadSeq;
+  if (!document.hidden && apiUrl()) {
+    let ok = true;
+    await loadYahoo(seq).catch(() => { ok = false; });
+    if (seq !== loadSeq) return;
+    $("status").textContent = (ok ? "อัปเดต " : "โหลดไม่สำเร็จ ") + new Date().toLocaleTimeString("th-TH", { hour12: false });
+  }
+  pollTimer = setTimeout(pollYahoo, Math.max(30, +state.refresh || 60) * 1000);
+}
+
+/* ---------- หน้าจอ ---------- */
+function render() {
+  document.documentElement.dataset.theme = state.theme;
+  cells.forEach(c => c.chart && c.chart.remove());
+  grid.className = ""; grid.innerHTML = "";
+  grid.style.gridTemplateColumns = "repeat(" + state.cols + ", minmax(0, 1fr))";
+  grid.style.gridTemplateRows = "repeat(" + state.rows + ", minmax(0, 1fr))";
+  const n = state.cols * state.rows;
+  while (state.symbols.length < n) state.symbols.push(DEFAULT_SYMBOLS[state.symbols.length % DEFAULT_SYMBOLS.length]);
+  cells = [];
+  for (let i = 0; i < n; i++) { const c = makeCell(i); grid.append(c.el); cells.push(c); showMsg(c, "กำลังโหลด…"); }
+  cells.forEach(buildChart);
+  syncButtons(); loadAll();
+}
+function restyle() { cells.forEach(buildChart); syncButtons(); }   // เปลี่ยนอินดิเคเตอร์/ธีมโดยไม่โหลดข้อมูลใหม่
+function syncButtons() {
+  document.querySelectorAll("#layouts button").forEach(b => b.setAttribute("aria-pressed", b.dataset.c == state.cols && b.dataset.r == state.rows));
+  document.querySelectorAll("#intervals button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === state.interval));
+  document.querySelectorAll("#indicators button").forEach(b => b.setAttribute("aria-pressed", !!state.ind[b.dataset.v]));
+  $("style").value = state.style;
+}
+function addButtons(host, items, onClick) {
+  items.forEach(it => { const b = document.createElement("button"); b.type = "button"; onClick.setup(b, it); b.addEventListener("click", () => onClick.run(it)); $(host).append(b); });
+}
+addButtons("layouts", LAYOUTS, { setup: (b, [c, r]) => { b.dataset.c = c; b.dataset.r = r; b.textContent = c * r === 1 ? "1" : c + "×" + r; b.title = c * r + " กราฟ"; },
+  run: ([c, r]) => { state.cols = c; state.rows = r; save(); render(); } });
+addButtons("intervals", INTERVALS, { setup: (b, [v, t]) => { b.dataset.v = v; b.textContent = t; },
+  run: ([v]) => { state.interval = v; save(); cells.forEach(c => { c.bars = []; c.fitted = false; }); restyle(); loadAll(); } });
+addButtons("indicators", INDICATORS, { setup: (b, [v, t]) => { b.dataset.v = v; b.textContent = t; },
+  run: ([v]) => { state.ind[v] = !state.ind[v]; save(); restyle(); } });
+$("style").addEventListener("change", e => { state.style = e.target.value; save(); restyle(); });
+$("btn-theme").addEventListener("click", () => { state.theme = state.theme === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = state.theme; save(); restyle(); });
+$("btn-full").addEventListener("click", () => { const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); if (p && p.catch) p.catch(() => {}); });
+
+document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => b.closest("dialog").close()));
+$("btn-symbols").addEventListener("click", () => { $("symbols-text").value = state.symbols.join("\n"); $("dlg-symbols").showModal(); });
+$("symbols-save").addEventListener("click", () => {
+  const list = $("symbols-text").value.split(/[\n,]+/).map(s => s.trim().toUpperCase()).filter(Boolean);
+  if (list.length) { state.symbols = list; save(); render(); }
+  $("dlg-symbols").close();
+});
+function openSettings() { $("api-url").value = apiUrl(); $("refresh-sec").value = state.refresh; $("dlg-settings").showModal(); }
+$("btn-settings").addEventListener("click", openSettings);
+grid.addEventListener("click", e => { if (e.target.classList.contains("open-settings")) openSettings(); });
+$("settings-save").addEventListener("click", () => {
+  state.api = $("api-url").value.trim();
+  state.refresh = Math.min(600, Math.max(30, +$("refresh-sec").value || 60));
+  save(); $("dlg-settings").close(); loadAll();
+});
+document.addEventListener("visibilitychange", () => { if (!document.hidden) loadAll(); });
+
+function tick() { $("clock").textContent = new Date().toLocaleTimeString("th-TH", { hour12: false }) + " น."; }
+tick(); setInterval(tick, 1000);
+render();
+</script>
+</body>
+</html>
