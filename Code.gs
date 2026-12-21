@@ -15,6 +15,7 @@ function doGet(e) {
   var p = (e && e.parameter) || {};
   if (p.q) return json_(search_(String(p.q)));
   if (p.st) return json_(stStatus_());
+  if (p.cfg) return json_(cfgGet_());
   var iv = RANGE[p.i] ? p.i : '1d';
   var syms = String(p.s || '').split(',')
     .map(function (s) { return s.trim(); })
@@ -267,4 +268,31 @@ function stDer_(r, s) {
   function int(n) { var h = n.toString(16); if (h.length % 2) h = '0' + h; if (parseInt(h.substr(0, 2), 16) > 127) h = '00' + h; return '02' + ('0' + (h.length / 2).toString(16)).slice(-2) + h; }
   var body = int(r) + int(s);
   return '30' + ('0' + (body.length / 2).toString(16)).slice(-2) + body;
+}
+
+
+/* ================= เก็บการตั้งค่าหน้าเว็บ เพื่อให้ทุกเครื่องเห็นเหมือนกัน ================= */
+var CFG_CHUNK = 2500;
+function cfgGet_() {
+  var p = PropertiesService.getScriptProperties(), n = +(p.getProperty('CFG_N') || 0), out = '';
+  for (var i = 0; i < n; i++) out += p.getProperty('CFG_' + i) || '';
+  return { cfg: out, at: +(p.getProperty('CFG_AT') || 0) };
+}
+/** หน้าเว็บส่งการตั้งค่ามาเก็บ: POST เนื้อหาเป็น JSON { cfg: "...", at: เวลา } เก็บเฉพาะรุ่นที่ใหม่กว่า */
+function doPost(e) {
+  try {
+    var b = JSON.parse(e.postData.contents);
+    if (typeof b.cfg !== 'string' || b.cfg.length > 200000 || !(b.at > 0)) throw new Error('ข้อมูลไม่ถูกต้อง');
+    JSON.parse(b.cfg);
+    var lock = LockService.getScriptLock(); lock.waitLock(5000);
+    var p = PropertiesService.getScriptProperties(), old = +(p.getProperty('CFG_N') || 0);
+    if (+(p.getProperty('CFG_AT') || 0) > b.at) { lock.releaseLock(); return json_({ ok: false, at: +p.getProperty('CFG_AT') }); }
+    var set = { CFG_AT: String(b.at) }, n = 0;
+    for (var i = 0; i < b.cfg.length; i += CFG_CHUNK) set['CFG_' + (n++)] = b.cfg.substr(i, CFG_CHUNK);
+    set.CFG_N = String(n);
+    p.setProperties(set);
+    for (var k = n; k < old; k++) p.deleteProperty('CFG_' + k);
+    lock.releaseLock();
+    return json_({ ok: true, at: b.at });
+  } catch (err) { return json_({ ok: false, error: String(err.message || err) }); }
 }

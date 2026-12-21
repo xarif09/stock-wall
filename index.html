@@ -197,6 +197,7 @@
     <input id="api-url" type="url" placeholder="https://script.google.com/macros/s/…/exec"></div>
   <div class="field"><label for="refresh-sec">อัปเดตราคาหุ้นทุกกี่วินาที (30 ถึง 600)</label>
     <input id="refresh-sec" type="number" min="30" max="600" step="5"></div>
+  <div class="field"><button id="cfg-link" type="button">คัดลอกลิงก์สำหรับเปิดในเครื่องอื่น</button> <span id="cfg-result" class="credit"></span></div>
   <div class="field"><button id="st-check" type="button">ตรวจการเชื่อมต่อ Settrade (หุ้นไทย)</button> <span id="st-result" class="credit"></span></div>
   <p class="credit">กราฟวาดด้วย <a href="https://www.tradingview.com/lightweight-charts/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> · หุ้นไทยใช้ Settrade ถ้าตั้งรหัสไว้ใน Apps Script ไม่อย่างนั้นใช้ Yahoo ซึ่งช้าราว 15 นาที</p>
   <div class="dlg-actions">
@@ -273,8 +274,41 @@ let state = { cols: 3, rows: 3, interval: "1d", style: "candle", theme: "dark",
   ind: { vol: true, ema20: true, ema50: true, ema200: false, bb: false, rsi: false, macd: false },
   symbols: DEFAULT_SYMBOLS.slice(), api: "", refresh: 60,
   favs: [], groups: null, groupsVer: 0, view: { t: "board" }, side: true };
+// ลิงก์ย้ายเครื่อง: #cfg=... นำการตั้งค่าทั้งหมดเข้ามาแล้วลบออกจากแถบที่อยู่ (ส่วนหลัง # ไม่ถูกส่งไปที่เซิร์ฟเวอร์)
+try {
+  const m = location.hash.match(/^#cfg=([A-Za-z0-9_\-]+)$/);
+  if (m) {
+    const o = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1].replace(/-/g, "+").replace(/_/g, "/")), ch => ch.charCodeAt(0))));
+    if (o && typeof o === "object") localStorage.setItem(KEY, JSON.stringify(o));
+    history.replaceState(null, "", location.pathname + location.search);
+  }
+} catch (e) {}
 try { const s = JSON.parse(localStorage.getItem(KEY) || "{}"); Object.assign(state, s, { ind: Object.assign(state.ind, s.ind) }); } catch (e) {}
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
+// ซิงก์ข้ามเครื่อง: เก็บการตั้งค่าไว้ใน Apps Script ของผู้ใช้เอง (ต้องใช้ Code.gs รุ่นที่มี doPost) ไม่ส่ง URL ของ Apps Script ไปเก็บ
+const snap = () => JSON.stringify({ ...state, at: 0, api: "" });
+let syncReady = false, syncOn = false, pushTimer = null, lastSnap = "";
+async function syncPush() {
+  const api = apiUrl(); if (!api || !syncOn) return;
+  try { await fetch(api, { method: "POST", body: JSON.stringify({ cfg: JSON.stringify({ ...state, api: "" }), at: state.at }) }); } catch (e) {}
+}
+const save = () => {
+  if (syncReady) { const s = snap(); if (s !== lastSnap) { lastSnap = s; state.at = Date.now(); clearTimeout(pushTimer); pushTimer = setTimeout(syncPush, 1500); } }
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+};
+async function syncPull() {
+  const api = apiUrl(); if (!api) return;
+  try {
+    const d = await (await fetch(api + (api.includes("?") ? "&" : "?") + "cfg=get")).json();
+    if (typeof d.cfg !== "string") return;            // Apps Script รุ่นเก่า ยังไม่รองรับ
+    syncOn = true;
+    if (d.cfg && d.at > (state.at || 0)) {             // เครื่องอื่นแก้ล่าสุด: รับมาใช้แล้วโหลดหน้าใหม่
+      const o = JSON.parse(d.cfg); o.api = state.api; o.at = d.at;
+      localStorage.setItem(KEY, JSON.stringify(o)); location.reload(); return;
+    }
+    lastSnap = snap(); syncReady = true;
+    if (!d.at || (state.at || 0) > d.at) { if (!state.at) state.at = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} syncPush(); }
+  } catch (e) {}
+}
 const apiUrl = () => (state.api || CONFIG.api || "").trim();
 
 const $ = id => document.getElementById(id);
@@ -1049,6 +1083,15 @@ $("groups-reset").addEventListener("click", () => { $("groups-text").value = gro
 function openSettings() { $("api-url").value = apiUrl(); $("refresh-sec").value = state.refresh; $("dlg-settings").showModal(); }
 $("btn-settings").addEventListener("click", openSettings);
 grid.addEventListener("click", e => { if (e.target.classList.contains("open-settings")) openSettings(); });
+$("cfg-link").addEventListener("click", async () => {
+  const bytes = new TextEncoder().encode(JSON.stringify({ ...state, api: $("api-url").value.trim() || state.api }));
+  let bin = ""; bytes.forEach(b => bin += String.fromCharCode(b));
+  const link = location.origin + location.pathname + "#cfg=" + btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const out = $("cfg-result");
+  try { await navigator.clipboard.writeText(link); out.textContent = "✓ คัดลอกแล้ว เปิดลิงก์นี้ในเครื่องอื่นได้เลย อย่าส่งให้คนอื่น เพราะมี URL ตัวดึงราคาของคุณ"; }
+  catch (e) { prompt("คัดลอกลิงก์นี้ไปเปิดในเครื่องอื่น (อย่าส่งให้คนอื่น)", link); }
+  out.textContent += syncOn ? " · ซิงก์อัตโนมัติเปิดอยู่" : " · ซิงก์อัตโนมัติยังไม่เปิด (ต้อง Deploy โค้ด Code.gs รุ่นใหม่)";
+});
 $("st-check").addEventListener("click", async () => {
   const api = $("api-url").value.trim(), out = $("st-result");
   if (!api) { out.textContent = "ใส่ URL ของ Apps Script ก่อน"; return; }
@@ -1061,7 +1104,7 @@ $("st-check").addEventListener("click", async () => {
 $("settings-save").addEventListener("click", () => {
   state.api = $("api-url").value.trim();
   state.refresh = Math.min(600, Math.max(30, +$("refresh-sec").value || 60));
-  save(); $("dlg-settings").close(); loadAll();
+  save(); $("dlg-settings").close(); loadAll(); syncPull();
 });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) loadAll(); });
 
@@ -1088,6 +1131,8 @@ if (Array.isArray(state.groups) && state.groupsVer !== GROUPS_VER) {
 }
 if (!Array.isArray(state.favs)) state.favs = [];
 window.appReady = true;
+syncPull();
+document.addEventListener("visibilitychange", () => { if (!document.hidden && syncOn) syncPull(); });
 render(); renderSide();
 </script>
 </body>
