@@ -57,6 +57,11 @@
   #side .side-foot { margin-top: auto; padding-top: 8px; }
   #side .side-foot button { width: 100%; }
   #grid { flex: 1; min-width: 0; min-height: 0; display: grid; gap: 4px; padding: 4px; }
+  #side .fav-row { display: flex; align-items: center; } #side .fav-row .item { flex: 1; min-width: 0; }
+  #side .fav-edit { padding: 2px 6px; border-color: transparent; background: transparent; color: var(--muted); } #side .fav-edit:hover { color: var(--text); }
+  #favmenu { position: fixed; z-index: 60; width: 200px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px; box-shadow: 0 8px 24px #0006; display: grid; gap: 2px; }
+  #favmenu button { text-align: left; border-color: transparent; background: transparent; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #favmenu button:hover { background: color-mix(in srgb, var(--line) 60%, transparent); }
   #grid .empty { grid-column: 1 / -1; grid-row: 1 / -1; display: grid; place-items: center; text-align: center; color: var(--muted); line-height: 1.7; padding: 20px; }
   #suggest { position: fixed; z-index: 50; min-width: 300px; max-width: 380px; max-height: min(60vh, 440px); overflow-y: auto; background: var(--panel); border: 1px solid var(--muted);
              border-radius: 5px; box-shadow: 0 8px 24px rgba(0,0,0,.45); padding: 3px; }
@@ -333,13 +338,22 @@ const grid = $("grid");
 const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 let cells = [];
 let curList = state.symbols;   // รายชื่อที่กำลังแสดงบนจอ (กระดานของฉัน / รายการโปรด / กลุ่มย่อย)
+// รายการโปรดมี 6 ชุด ตั้งชื่อเองได้ ชุดแรกคือรายการโปรดเดิม
+const FAV_N = 6;
+function favLists() {
+  if (!Array.isArray(state.favLists)) state.favLists = [];
+  for (let i = state.favLists.length; i < FAV_N; i++) state.favLists.push({ name: i ? "รายการโปรด " + (i + 1) : "รายการโปรด", symbols: i ? [] : (Array.isArray(state.favs) ? state.favs.slice() : []) });
+  return state.favLists;
+}
+const favList = i => favLists()[Math.max(0, Math.min(FAV_N - 1, i | 0))];
+const allFavs = () => [...new Set(favLists().flatMap(f => f.symbols))];
 const groups = () => Array.isArray(state.groups) ? state.groups : DEFAULT_GROUPS;
 let AUTO = [];      // กลุ่มทั้งตลาดตามหมวดธุรกิจทางการ สร้างจาก catalog.json
 let page = 0;       // หน้าปัจจุบันเมื่อรายชื่อในกลุ่มยาวกว่าจำนวนช่องบนจอ
 function viewList() {
   const v = state.view || {};
   if (v.t === "auto") { const sub = AUTO[v.g] && AUTO[v.g].subs[v.s]; return sub ? sub.symbols : []; }
-  if (v.t === "fav") return state.favs;
+  if (v.t === "fav") return favList(v.f).symbols;
   if (v.t === "group") { const sub = groups()[v.g] && groups()[v.g].subs[v.s]; if (sub) return sub.symbols; state.view = { t: "board" }; }
   return state.symbols;
 }
@@ -468,10 +482,11 @@ const Suggest = (() => {
   // ยังไม่ได้พิมพ์: แสดงรายการให้เลื่อนเลือกได้เลย (รายการโปรด แล้วตามด้วยทุกตัวที่มีในรายการ)
   function browse() {
     const name = Object.fromEntries(CATALOG);
-    const out = state.favs.map((c, k) => [c, name[c] || "", 0, k === 0 ? "★ รายการโปรด" : ""]);
+    const favs = allFavs();
+    const out = favs.map((c, k) => [c, name[c] || "", 0, k === 0 ? "★ รายการโปรด" : ""]);
     let last = "";
     for (const [c, n] of CATALOG) {
-      if (state.favs.includes(c)) continue;
+      if (favs.includes(c)) continue;
       const sec = c.startsWith("SET:") ? "หุ้นไทย" : n.endsWith("· สหรัฐ") ? "หุ้นสหรัฐ" : n.endsWith("· คริปโต") ? "คริปโต" : "ทองคำ ค่าเงิน น้ำมัน";
       out.push([c, n, 0, sec !== last ? sec : ""]); last = sec;
     }
@@ -492,10 +507,10 @@ const Suggest = (() => {
     return out;
   }
   function hide() { box.hidden = true; items = []; active = -1; clearTimeout(timer); }
-  function show(input, onPick) {
+  function show(input, onPick, all) {
     const q = input.value.trim().toUpperCase();
     pick = onPick; active = -1;
-    if (state.view.t !== "board") { lastQ = q; remote = []; clearTimeout(timer); items = inScope(q); note = items.length ? "" : "ไม่มีชื่อนี้ในกลุ่มนี้ (เพิ่มหุ้นเข้ากลุ่มได้ที่ปุ่ม แก้กลุ่มของฉัน)"; if (!items.length) { box.hidden = false; const r0 = input.getBoundingClientRect(); box.style.left = Math.max(4, Math.min(r0.left, innerWidth - 370)) + "px"; box.style.top = (r0.bottom + 3) + "px"; draw(); return; } }
+    if (state.view.t !== "board" && !all) { lastQ = q; remote = []; clearTimeout(timer); items = inScope(q); note = items.length ? "" : "ไม่มีชื่อนี้ในกลุ่มนี้ (เพิ่มหุ้นเข้ากลุ่มได้ที่ปุ่ม แก้กลุ่มของฉัน)"; if (!items.length) { box.hidden = false; const r0 = input.getBoundingClientRect(); box.style.left = Math.max(4, Math.min(r0.left, innerWidth - 370)) + "px"; box.style.top = (r0.bottom + 3) + "px"; draw(); return; } }
     else if (!q) { lastQ = ""; remote = []; note = ""; clearTimeout(timer); items = browse(); }
     else {
       if (q !== lastQ) { remote = []; note = ""; }
@@ -609,13 +624,12 @@ function makeCell(i, idx) {
   cell.input.addEventListener("blur", () => { Suggest.hide(); apply(); });
   cell.input.addEventListener("focus", () => { cell.input.select(); Suggest.show({ value: "", getBoundingClientRect: () => cell.input.getBoundingClientRect() }, choose); });
   const star = el.querySelector(".star");
-  const drawStar = () => { const on = state.favs.includes(curList[idx]); star.textContent = on ? "★" : "☆"; star.classList.toggle("on", on); };
+  const drawStar = () => { const on = allFavs().includes(curList[idx]); star.textContent = on ? "★" : "☆"; star.classList.toggle("on", on); };
   cell.drawStar = drawStar; drawStar();
   star.addEventListener("click", () => {
-    const sym = curList[idx], k = state.favs.indexOf(sym);
-    if (k >= 0) state.favs.splice(k, 1); else state.favs.push(sym);
-    save(); renderSide();
-    if (state.view.t === "fav") render(); else cells.forEach(c => c.drawStar());
+    const sym = curList[idx];
+    if (state.view.t === "fav") { curList.splice(idx, 1); save(); renderSide(); render(); }   // อยู่ในหน้ารายการโปรด: เอาออกจากชุดนี้
+    else favMenu(star, sym);
   });
   cell.detail = el.querySelector(".detail"); cell.infoBtn = el.querySelector(".info-btn");
   cell.infoBtn.addEventListener("click", () => setDetail(cell, cell.detail.hidden));
@@ -720,6 +734,34 @@ async function drawDetail(cell) {
   box.innerHTML = h;
 }
 setInterval(() => { if (!document.hidden) cells.forEach(c => { if (!c.detail.hidden) drawDetail(c); }); }, 60000);
+// เมนูเลือกว่าจะใส่หุ้นตัวนี้ในรายการโปรดชุดไหน
+function favMenu(anchor, sym) {
+  let m = $("favmenu"); if (m) m.remove();
+  m = document.createElement("div"); m.id = "favmenu";
+  const draw = () => { m.innerHTML = ""; favLists().forEach(f => {
+    const b = document.createElement("button"); b.type = "button"; const on = f.symbols.includes(sym);
+    b.textContent = (on ? "★ " : "☆ ") + f.name;
+    b.addEventListener("click", () => { const k = f.symbols.indexOf(sym); if (k >= 0) f.symbols.splice(k, 1); else f.symbols.push(sym); save(); renderSide(); cells.forEach(c => c.drawStar()); draw(); });
+    m.append(b); }); };
+  draw(); document.body.append(m);
+  const r = anchor.getBoundingClientRect();
+  m.style.left = Math.max(4, Math.min(r.right - 200, innerWidth - 204)) + "px"; m.style.top = Math.min(r.bottom + 3, innerHeight - m.offsetHeight - 4) + "px";
+  setTimeout(() => document.addEventListener("mousedown", function off(e) { if (!m.contains(e.target)) { m.remove(); document.removeEventListener("mousedown", off); } }), 0);
+}
+// ช่องว่างในหน้ารายการโปรด: พิมพ์ชื่อหุ้นเพื่อเพิ่มเข้าชุดนี้
+function makeEmptyCell(i) {
+  const el = document.createElement("section"); el.className = "cell";
+  el.innerHTML = '<div class="cell-head"><input aria-label="เพิ่มหุ้นช่องที่ ' + (i + 1) + '" spellcheck="false" autocomplete="off" placeholder="เพิ่มหุ้นเข้ารายการนี้"></div>' +
+    '<div class="chart"><div class="msg">ช่องว่าง<br><small>พิมพ์ชื่อหุ้นในช่องด้านบนเพื่อเพิ่มเข้ารายการนี้</small></div></div>';
+  const input = el.querySelector("input");
+  const add = code => { const v = normalize(code); input.value = ""; if (!v) return; if (!curList.includes(v)) { curList.push(v); save(); renderSide(); } setTimeout(render, 0); };
+  const choose = code => { Suggest.hide(); add(code); };
+  input.addEventListener("input", () => Suggest.show(input, choose, true));
+  input.addEventListener("focus", () => Suggest.show({ value: "", getBoundingClientRect: () => input.getBoundingClientRect() }, choose, true));
+  input.addEventListener("keydown", e => { if (Suggest.onKey(e)) return; if (e.key === "Enter") add(input.value); if (e.key === "Escape") { input.value = ""; input.blur(); } });
+  input.addEventListener("blur", () => { Suggest.hide(); input.value = ""; });
+  return el;
+}
 function showMsg(cell, html) { cell.msg.hidden = !html; cell.msg.innerHTML = html || ""; }
 
 function buildChart(cell) {
@@ -981,7 +1023,8 @@ function render() {
   $("page-prev").disabled = page <= 0; $("page-next").disabled = page >= pages - 1;
   cells = [];
   for (let i = 0; i < n; i++) { const c = makeCell(i, offset + i); grid.append(c.el); cells.push(c); showMsg(c, "กำลังโหลด…"); }
-  if (!n) {
+  if (state.view.t === "fav") for (let i = Math.max(n, 0); i < per; i++) grid.append(makeEmptyCell(i));   // รายการน้อยกว่าตาราง: เติมช่องว่าง
+  else if (!n) {
     const e = document.createElement("div"); e.className = "empty";
     e.innerHTML = state.view.t === "auto" ? "กำลังโหลดรายชื่อหุ้นของกลุ่มนี้…" : state.view.t === "fav" ? "ยังไม่มีรายการโปรด<br>กดดาว ☆ ที่หัวช่องกราฟของหุ้นที่ต้องการ แล้วหุ้นนั้นจะมาอยู่ที่นี่" : "กลุ่มนี้ยังไม่มีหุ้น กดปุ่ม แก้กลุ่ม เพื่อเพิ่ม";
     grid.append(e);
@@ -997,7 +1040,8 @@ function fitLayout(count) {
 function selectView(view) {
   if (state.view.t === "board") state.board = [state.cols, state.rows];
   state.view = view; page = 0;
-  if (view.t !== "board") fitLayout(viewList().length);
+  if (view.t === "fav") { if (Array.isArray(state.favLayout)) [state.cols, state.rows] = state.favLayout; }   // รายการโปรดใช้การจัดจอที่ผู้ใช้เลือกเอง
+  else if (view.t !== "board") fitLayout(viewList().length);
   else if (Array.isArray(state.board)) [state.cols, state.rows] = state.board;
   save(); render(); renderSide();
 }
@@ -1011,7 +1055,13 @@ function renderSide() {
   const side = $("side"), v = state.view;
   const open = new Set([...side.querySelectorAll("details[open]")].map(d => d.dataset.g));
   side.hidden = !state.side; side.innerHTML = "";
-  side.append(sideItem("★ รายการโปรด", state.favs.length, v.t === "fav", () => selectView({ t: "fav" })));
+  favLists().forEach((f, fi) => {
+    const row = document.createElement("div"); row.className = "fav-row";
+    const ed = document.createElement("button"); ed.type = "button"; ed.className = "fav-edit"; ed.textContent = "✎"; ed.title = "แก้ชื่อรายการนี้";
+    ed.addEventListener("click", () => { const nm = prompt("ชื่อรายการโปรด", f.name); if (nm && nm.trim()) { f.name = nm.trim().slice(0, 30); save(); renderSide(); } });
+    row.append(sideItem("★ " + f.name, f.symbols.length, v.t === "fav" && (v.f | 0) === fi, () => selectView({ t: "fav", f: fi })), ed);
+    side.append(row);
+  });
   side.append(sideItem("กระดานของฉัน", v.t === "board" || !Array.isArray(state.board) ? state.cols * state.rows : state.board[0] * state.board[1], v.t === "board", () => selectView({ t: "board" })));
   const label = text => { const h = document.createElement("div"); h.className = "side-label"; h.textContent = text; side.append(h); };
   const addAuto = () => {
@@ -1070,7 +1120,7 @@ function addButtons(host, items, onClick) {
   items.forEach(it => { const b = document.createElement("button"); b.type = "button"; onClick.setup(b, it); b.addEventListener("click", () => onClick.run(it)); $(host).append(b); });
 }
 addButtons("layouts", LAYOUTS, { setup: (b, [c, r]) => { b.dataset.c = c; b.dataset.r = r; b.textContent = c * r === 1 ? "1" : c + "×" + r; b.title = c * r + " กราฟ"; },
-  run: ([c, r]) => { state.cols = c; state.rows = r; page = 0; if (state.view.t === "board") state.board = [c, r]; save(); render(); renderSide(); } });
+  run: ([c, r]) => { state.cols = c; state.rows = r; page = 0; if (state.view.t === "board") state.board = [c, r]; if (state.view.t === "fav") state.favLayout = [c, r]; save(); render(); renderSide(); } });
 $("page-prev").addEventListener("click", () => { page--; render(); });
 $("page-next").addEventListener("click", () => { page++; render(); });
 document.addEventListener("keydown", e => {
@@ -1175,7 +1225,7 @@ if (Array.isArray(state.groups) && state.groupsVer !== GROUPS_VER) {
   }
   state.groupsVer = GROUPS_VER; save();
 }
-if (!Array.isArray(state.favs)) state.favs = [];
+favLists(); delete state.favs;
 window.appReady = true;
 syncPull();
 document.addEventListener("visibilitychange", () => { if (!document.hidden && syncOn) syncPull(); });
