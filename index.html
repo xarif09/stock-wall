@@ -185,6 +185,13 @@
   </div>
 </dialog>
 
+<dialog id="dlg-login">
+  <h2>เข้าสู่ระบบ</h2>
+  <p>ใส่รหัสผ่านที่ตั้งไว้ ใส่ครั้งเดียว เครื่องนี้จะจำไว้</p>
+  <div class="field"><label for="login-pw">รหัสผ่าน</label><input id="login-pw" type="password" autocomplete="current-password"></div>
+  <p id="login-msg" class="credit"></p>
+  <div class="dlg-actions"><button type="button" data-close>ยกเลิก</button><button id="login-go" type="button" class="primary">เข้าสู่ระบบ</button></div>
+</dialog>
 <dialog id="dlg-settings">
   <h2>ตั้งค่าแหล่งข้อมูล</h2>
   <p>คริปโตดึงจาก Binance ได้ทันที ส่วนหุ้น ทองคำ และค่าเงิน ดึงจาก Yahoo Finance ผ่าน Google Apps Script ของคุณเอง (ฟรี) ตั้งครั้งเดียว:</p>
@@ -197,6 +204,9 @@
     <input id="api-url" type="url" placeholder="https://script.google.com/macros/s/…/exec"></div>
   <div class="field"><label for="refresh-sec">อัปเดตราคาหุ้นทุกกี่วินาที (30 ถึง 600)</label>
     <input id="refresh-sec" type="number" min="30" max="600" step="5"></div>
+  <div class="field"><label for="pw-new">รหัสผ่านเข้าใช้งาน (ตั้งใหม่หรือเปลี่ยน อย่างน้อย 6 ตัว)</label>
+    <input id="pw-new" type="password" autocomplete="new-password" placeholder="รหัสผ่านใหม่">
+    <button id="pw-set" type="button">ตั้งรหัสผ่าน</button> <span id="pw-result" class="credit"></span></div>
   <div class="field"><button id="cfg-link" type="button">คัดลอกลิงก์สำหรับเปิดในเครื่องอื่น</button> <span id="cfg-result" class="credit"></span></div>
   <div class="field"><button id="st-check" type="button">ตรวจการเชื่อมต่อ Settrade (หุ้นไทย)</button> <span id="st-result" class="credit"></span></div>
   <p class="credit">กราฟวาดด้วย <a href="https://www.tradingview.com/lightweight-charts/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> · หุ้นไทยใช้ Settrade ถ้าตั้งรหัสไว้ใน Apps Script ไม่อย่างนั้นใช้ Yahoo ซึ่งช้าราว 15 นาที</p>
@@ -289,7 +299,7 @@ const snap = () => JSON.stringify({ ...state, at: 0, api: "" });
 let syncReady = false, syncOn = false, pushTimer = null, lastSnap = "";
 async function syncPush() {
   const api = apiUrl(); if (!api || !syncOn) return;
-  try { await fetch(api, { method: "POST", body: JSON.stringify({ cfg: JSON.stringify({ ...state, api: "" }), at: state.at }) }); } catch (e) {}
+  try { needLogin(await apiPost({ cfg: JSON.stringify({ ...state, api: "" }), at: state.at })); } catch (e) {}
 }
 const save = () => {
   if (syncReady) { const s = snap(); if (s !== lastSnap) { lastSnap = s; state.at = Date.now(); clearTimeout(pushTimer); pushTimer = setTimeout(syncPush, 1500); } }
@@ -298,7 +308,8 @@ const save = () => {
 async function syncPull() {
   const api = apiUrl(); if (!api) return;
   try {
-    const d = await (await fetch(api + (api.includes("?") ? "&" : "?") + "cfg=get")).json();
+    const d = await (await fetch(apiQ(api) + "cfg=get")).json();
+    if (needLogin(d)) return;
     if (typeof d.cfg !== "string") return;            // Apps Script รุ่นเก่า ยังไม่รองรับ
     syncOn = true;
     if (d.cfg && d.at > (state.at || 0)) {             // เครื่องอื่นแก้ล่าสุด: รับมาใช้แล้วโหลดหน้าใหม่
@@ -309,7 +320,13 @@ async function syncPull() {
     if (!d.at || (state.at || 0) > d.at) { if (!state.at) state.at = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} syncPush(); }
   } catch (e) {}
 }
-const apiUrl = () => (state.api || CONFIG.api || "").trim();
+// URL ที่ฝังใน config.js มาก่อน (ใช้ร่วมกันทุกเครื่อง ป้องกันด้วยรหัสผ่าน) ถ้าไม่มีจึงใช้ที่ใส่ไว้ในเครื่องนี้
+const apiUrl = () => (CONFIG.api || state.api || "").trim();
+const AUTH = "stock-wall-key";
+const authKey = () => { try { return localStorage.getItem(AUTH) || ""; } catch (e) { return ""; } };
+const apiQ = api => api + (api.includes("?") ? "&" : "?") + (authKey() ? "k=" + encodeURIComponent(authKey()) + "&" : "");
+async function apiPost(body) { return (await fetch(apiUrl(), { method: "POST", body: JSON.stringify({ ...body, k: authKey() }) })).json(); }
+function needLogin(d) { if (d && d.auth === "required") { showLogin(); return true; } return false; }
 
 const $ = id => document.getElementById(id);
 const grid = $("grid");
@@ -411,7 +428,7 @@ const Suggest = (() => {
     note = "กำลังค้นหาเพิ่มจาก Yahoo…";
     timer = setTimeout(async () => {
       try {
-        const r = await fetch(api + (api.includes("?") ? "&" : "?") + "q=" + encodeURIComponent(q.replace(/^SET:/, "")));
+        const r = await fetch(apiQ(api) + "q=" + encodeURIComponent(q.replace(/^SET:/, "")));
         const d = await r.json();
         if (lastQ !== q || box.hidden) return;
         if (!Array.isArray(d.results)) { note = "ค้นหาจาก Yahoo ไม่ได้: Apps Script ยังเป็นรุ่นเก่า ให้ Deploy รุ่นใหม่"; draw(); return; }
@@ -628,7 +645,7 @@ async function fetchBars(info, iv) {
     return { meta: { cur: "USDT" }, bars: (await r.json()).map(k => ({ time: k[0] / 1000 + TZ_SHIFT, open: +k[1], high: +k[2], low: +k[3], close: +k[4], volume: +k[5] })) };
   }
   const api = apiUrl(); if (!api) throw new Error("ยังไม่ได้ตั้งค่าตัวดึงราคา");
-  const r = await fetch(api + (api.includes("?") ? "&" : "?") + "i=" + YAHOO_IV[iv] + "&s=" + encodeURIComponent(info.code));
+  const r = await fetch(apiQ(api) + "i=" + YAHOO_IV[iv] + "&s=" + encodeURIComponent(info.code));
   const d = (await r.json())[info.code];
   if (!d || d.error || !d.t || !d.t.length) throw new Error("ไม่มีข้อมูล");
   return { meta: { name: d.name, cur: d.cur, src: d.src }, bars: d.t.map((t, k) => ({ time: t + TZ_SHIFT, open: d.o[k], high: d.h[k], low: d.l[k], close: d.c[k], volume: d.v[k] })).filter(b => b.close != null) };
@@ -825,9 +842,13 @@ async function loadYahoo(seq) {
   const codes = [...new Set(list.map(c => c.info.code))];
   let data;
   try {
-    const r = await fetch(api + (api.includes("?") ? "&" : "?") + "i=" + YAHOO_IV[state.interval] + "&s=" + encodeURIComponent(codes.join(",")));
+    const r = await fetch(apiQ(api) + "i=" + YAHOO_IV[state.interval] + "&s=" + encodeURIComponent(codes.join(",")));
     if (!r.ok) throw new Error("HTTP " + r.status);
     data = await r.json();
+    if (data.auth === "required") {
+      list.forEach(c => { c.bars = []; clearHead(c); showMsg(c, 'ต้องเข้าสู่ระบบก่อน<br><button type="button" class="open-login">เข้าสู่ระบบ</button>'); });
+      showLogin(); return;
+    }
   } catch (err) {
     if (seq !== loadSeq) return;
     list.forEach(c => { if (!c.bars.length) showMsg(c, "ดึงราคาไม่สำเร็จ ตรวจ URL ในหน้าตั้งค่า และตรวจว่า Deploy แบบ Anyone<br><small>" + String(err.message).replace(/[<&]/g, "") + "</small>"); });
@@ -839,7 +860,7 @@ async function loadYahoo(seq) {
   if (retry.length) {
     try {
       const bk = [...new Set(retry.map(c => c.info.code + ".BK"))];
-      const r2 = await fetch(api + (api.includes("?") ? "&" : "?") + "i=" + YAHOO_IV[state.interval] + "&s=" + encodeURIComponent(bk.join(",")));
+      const r2 = await fetch(apiQ(api) + "i=" + YAHOO_IV[state.interval] + "&s=" + encodeURIComponent(bk.join(",")));
       const d2 = r2.ok ? await r2.json() : {};
       if (seq !== loadSeq) return;
       retry.forEach(c => {
@@ -1082,7 +1103,32 @@ $("groups-save").addEventListener("click", () => {
 $("groups-reset").addEventListener("click", () => { $("groups-text").value = groupsToText(DEFAULT_GROUPS); });
 function openSettings() { $("api-url").value = apiUrl(); $("refresh-sec").value = state.refresh; $("dlg-settings").showModal(); }
 $("btn-settings").addEventListener("click", openSettings);
-grid.addEventListener("click", e => { if (e.target.classList.contains("open-settings")) openSettings(); });
+grid.addEventListener("click", e => { if (e.target.classList.contains("open-settings")) openSettings(); if (e.target.classList.contains("open-login")) showLogin(); });
+function showLogin() { const d = $("dlg-login"); if (!d.open) { $("login-msg").textContent = ""; $("login-pw").value = ""; d.showModal(); $("login-pw").focus(); } }
+async function doLogin() {
+  const out = $("login-msg"); out.textContent = "กำลังตรวจ…";
+  try {
+    const d = await apiPost({ login: $("login-pw").value });
+    if (d.error || typeof d.key !== "string") { out.textContent = d.error || "เข้าสู่ระบบไม่ได้"; return; }
+    try { localStorage.setItem(AUTH, d.key); } catch (e) {}
+    $("dlg-login").close(); loadAll(); syncPull();
+  } catch (e) { out.textContent = "ติดต่อตัวดึงราคาไม่ได้ ลองใหม่อีกครั้ง"; }
+}
+$("login-go").addEventListener("click", doLogin);
+$("login-pw").addEventListener("keydown", e => { if (e.key === "Enter") doLogin(); });
+$("pw-set").addEventListener("click", async () => {
+  const out = $("pw-result"), pw = $("pw-new").value;
+  if (!apiUrl()) { out.textContent = "ต้องมี URL ของ Apps Script ก่อน"; return; }
+  if (pw.length < 6) { out.textContent = "รหัสผ่านต้องยาวอย่างน้อย 6 ตัว"; return; }
+  out.textContent = "กำลังบันทึก…";
+  try {
+    const d = await apiPost({ setpw: pw });
+    if (d.auth === "required") { out.textContent = "ต้องเข้าสู่ระบบด้วยรหัสผ่านเดิมก่อน"; showLogin(); return; }
+    if (typeof d.key !== "string") { out.textContent = "✗ " + (d.error || "Apps Script ยังเป็นรุ่นเก่า ต้องวางโค้ดรุ่นใหม่แล้ว Deploy ใหม่"); return; }
+    try { localStorage.setItem(AUTH, d.key); } catch (e) {}
+    $("pw-new").value = ""; out.textContent = "✓ ตั้งรหัสผ่านแล้ว เครื่องอื่นต้องใส่รหัสผ่านนี้หนึ่งครั้ง";
+  } catch (e) { out.textContent = "✗ ติดต่อ Apps Script ไม่ได้"; }
+});
 $("cfg-link").addEventListener("click", async () => {
   const bytes = new TextEncoder().encode(JSON.stringify({ ...state, api: $("api-url").value.trim() || state.api }));
   let bin = ""; bytes.forEach(b => bin += String.fromCharCode(b));
@@ -1097,7 +1143,7 @@ $("st-check").addEventListener("click", async () => {
   if (!api) { out.textContent = "ใส่ URL ของ Apps Script ก่อน"; return; }
   out.textContent = "กำลังตรวจ…";
   try {
-    const d = await (await fetch(api + (api.includes("?") ? "&" : "?") + "st=1")).json();
+    const d = await (await fetch(apiQ(api) + "st=1")).json();
     out.textContent = d.message ? (d.settrade ? "✓ " : "✗ ") + d.message : "✗ Apps Script ยังเป็นรุ่นเก่า ต้องวางโค้ดรุ่นใหม่แล้ว Deploy ใหม่";
   } catch (e) { out.textContent = "✗ ติดต่อ Apps Script ไม่ได้ ตรวจ URL"; }
 });

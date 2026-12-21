@@ -13,6 +13,8 @@ var CACHE_SECONDS = 45;
 
 function doGet(e) {
   var p = (e && e.parameter) || {};
+  if (!authed_(p.k)) return json_({ auth: 'required' });
+  if (p.auth) return json_({ ok: true, password: !!authKey_() });
   if (p.q) return json_(search_(String(p.q)));
   if (p.st) return json_(stStatus_());
   if (p.cfg) return json_(cfgGet_());
@@ -282,6 +284,9 @@ function cfgGet_() {
 function doPost(e) {
   try {
     var b = JSON.parse(e.postData.contents);
+    if (b.login != null) return json_(login_(String(b.login)));
+    if (b.setpw != null) return json_(setPassword_(String(b.setpw), b.k));
+    if (!authed_(b.k)) return json_({ auth: 'required' });
     if (typeof b.cfg !== 'string' || b.cfg.length > 200000 || !(b.at > 0)) throw new Error('ข้อมูลไม่ถูกต้อง');
     JSON.parse(b.cfg);
     var lock = LockService.getScriptLock(); lock.waitLock(5000);
@@ -295,4 +300,30 @@ function doPost(e) {
     lock.releaseLock();
     return json_({ ok: true, at: b.at });
   } catch (err) { return json_({ ok: false, error: String(err.message || err) }); }
+}
+
+
+/* ================= รหัสผ่านเข้าใช้งาน ================= */
+/* ยังไม่ตั้งรหัสผ่าน = ใครมี URL ก็ใช้ได้ (เหมือนเดิม) ตั้งแล้ว = ทุกคำขอต้องแนบกุญแจที่ได้จากการเข้าสู่ระบบ */
+function authKey_() { return PropertiesService.getScriptProperties().getProperty('AUTH_KEY'); }
+function authed_(k) { var a = authKey_(); return !a || (k && String(k) === a); }
+function pwHash_(salt, pw) { return stHex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salt + '|' + pw, Utilities.Charset.UTF_8)); }
+function login_(pw) {
+  var p = PropertiesService.getScriptProperties(), cache = CacheService.getScriptCache();
+  if (!p.getProperty('AUTH_KEY')) return { key: '' };
+  var fails = +(cache.get('auth|fails') || 0);
+  if (fails >= 5) return { error: 'ใส่รหัสผ่านผิดหลายครั้ง รอ 5 นาทีแล้วลองใหม่' };
+  if (pwHash_(p.getProperty('AUTH_SALT'), pw) !== p.getProperty('AUTH_HASH')) {
+    cache.put('auth|fails', String(fails + 1), 300);
+    return { error: 'รหัสผ่านไม่ถูกต้อง' };
+  }
+  return { key: p.getProperty('AUTH_KEY') };
+}
+/** ตั้งรหัสผ่านครั้งแรก หรือเปลี่ยนรหัสผ่าน (ต้องเข้าสู่ระบบอยู่) เปลี่ยนแล้วเครื่องอื่นต้องเข้าสู่ระบบใหม่ */
+function setPassword_(pw, k) {
+  if (!authed_(k)) return { auth: 'required' };
+  if (pw.length < 6) return { error: 'รหัสผ่านต้องยาวอย่างน้อย 6 ตัว' };
+  var salt = Utilities.getUuid(), key = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+  PropertiesService.getScriptProperties().setProperties({ AUTH_SALT: salt, AUTH_HASH: pwHash_(salt, pw), AUTH_KEY: key });
+  return { key: key };
 }
