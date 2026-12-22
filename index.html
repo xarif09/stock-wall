@@ -606,6 +606,7 @@ function makeCell(i, idx) {
     cell.input.value = v;
     if (v !== curList[idx] && state.view.t !== "board") {
       const at = curList.indexOf(v);
+      if (at < 0 && state.view.t === "fav") { curList[idx] = v; save(); setTimeout(render, 0); return; }   // รายการโปรด: เปลี่ยนตัวในช่องนี้เป็นตัวใหม่ได้เลย
       if (at < 0) { cell.input.value = curList[idx]; return; }
       if (state.view.t === "group" && !Array.isArray(state.groups)) { state.groups = JSON.parse(JSON.stringify(DEFAULT_GROUPS)); state.groupsVer = GROUPS_VER; curList = viewList(); }
       curList[at] = curList[idx]; curList[idx] = v; save(); setTimeout(render, 0); return;
@@ -617,7 +618,7 @@ function makeCell(i, idx) {
     }
   };
   const choose = code => { cell.input.value = code; apply(); cell.input.blur(); };
-  cell.input.addEventListener("input", () => Suggest.show(cell.input, choose));
+  cell.input.addEventListener("input", () => Suggest.show(cell.input, choose, state.view.t === "fav"));
   cell.input.addEventListener("keydown", e => {
     if (Suggest.onKey(e)) return;
     if (e.key === "Enter") { apply(); cell.input.blur(); }
