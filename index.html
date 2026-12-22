@@ -925,6 +925,7 @@ async function loadYahoo(seq) {
     }
     c.bars = d.t.map((t, k) => ({ time: t + TZ_SHIFT, open: d.o[k], high: d.h[k], low: d.l[k], close: d.c[k], volume: d.v[k] }));
     if (state.interval === "4h") c.bars = to4h(c.bars);
+    if (state.interval === "1d" && c.bars.length < 5) fillDaily(c, seq);   // เช่นดัชนี SET ที่ Yahoo ให้แท่งรายวันมาไม่ครบ
     c.meta = { name: d.name, prev: d.prev, cur: d.cur, src: d.src };
     showMsg(c, ""); paint(c);
   }
@@ -939,6 +940,22 @@ function to4h(bars) {
     else { cur.high = Math.max(cur.high, b.high); cur.low = Math.min(cur.low, b.low); cur.close = b.close; cur.volume += b.volume; n++; }
   }
   return out;
+}
+
+// แหล่งข้อมูลให้แท่งรายวันมาน้อยผิดปกติ: สร้างแท่งรายวันจากแท่ง 1 ชั่วโมงแทน (ย้อนหลังได้ราว 6 เดือน)
+async function fillDaily(c, seq) {
+  try {
+    const sym = curList[c.idx], h = (await fetchBars(c.info, "1h")).bars, out = []; let cur = null, day = -1;
+    for (const b of h) {
+      const d = Math.floor(b.time / 86400);
+      if (d !== day) { cur = { ...b, time: d * 86400 }; out.push(cur); day = d; }
+      else { cur.high = Math.max(cur.high, b.high); cur.low = Math.min(cur.low, b.low); cur.close = b.close; cur.volume += b.volume; }
+    }
+    if (seq !== loadSeq || curList[c.idx] !== sym || state.interval !== "1d" || out.length <= c.bars.length) return;
+    const last = c.bars[c.bars.length - 1];
+    if (last && Math.floor(last.time / 86400) === Math.floor(out[out.length - 1].time / 86400)) out[out.length - 1] = { ...last, time: out[out.length - 1].time };
+    c.bars = out; c.fitted = false; paint(c);
+  } catch (e) {}
 }
 
 async function loadBinance(seq) {
