@@ -1040,6 +1040,7 @@ async function pollYahoo() {
     await loadYahoo(seq).catch(() => { ok = false; });
     if (seq !== loadSeq) return;
     $("status").textContent = (ok ? "อัปเดต " : "โหลดไม่สำเร็จ ") + new Date().toLocaleTimeString("th-TH", { hour12: false });
+    scanLive();
   }
   pollTimer = setTimeout(pollYahoo, Math.max(30, +state.refresh || 60) * 1000);
 }
@@ -1163,7 +1164,25 @@ async function scanRun(force) {
 function scanRefresh() {
   const before = state.view.t === "scan" ? (scanLists[state.view.k] || []).join() : null;
   scanCompute(); renderSide();
-  if (before !== null && before !== (scanLists[state.view.k] || []).join()) render();
+  if (before === null) return;
+  if (before !== (scanLists[state.view.k] || []).join()) render();
+  else cells.forEach(c => { const t = c.box.querySelector(".rank"); if (t) t.textContent = "#" + (c.idx + 1) + " · " + ((scanTags[state.view.k] || {})[curList[c.idx]] || ""); });
+}
+// ขณะเปิดดูกลุ่มคัดกรอง: ดึงตัวเลขล่าสุดของตัวที่อยู่ในกลุ่มนั้น (ไม่เกิน 20 ตัว) ทุกราว 3 นาที แล้วจัดอันดับใหม่ เพื่อให้อันดับตรงกับราคาบนจอ
+let scanLiveAt = 0;
+async function scanLive() {
+  const api = apiUrl(), now = Date.now();
+  if (state.view.t !== "scan" || scanBusy || !api || document.hidden || now - scanLiveAt < 150000) return;
+  const codes = [...new Set(curList.map(resolve).filter(i => i.src === "yahoo").map(i => i.code))].slice(0, 40);
+  if (!codes.length) return;
+  scanLiveAt = now;
+  try {
+    const d = await (await fetch(apiQ(api) + "scan=1&max=170&s=" + encodeURIComponent(codes.join(",")))).json();
+    if (!d.scan || scanBusy) return;
+    for (const k in d.m) if (d.m[k]) scan.m[k] = d.m[k];
+    try { localStorage.setItem(SCAN_KEY, JSON.stringify(scan)); } catch (e) {}
+    scanRefresh();
+  } catch (e) {}
 }
 function scanDialog(kind) {
   const box = $("scan-body"); box.innerHTML = "";
@@ -1183,7 +1202,7 @@ function scanDialog(kind) {
   } else {
     $("scan-title").textContent = "วิธีคัดของแต่ละกลุ่ม";
     const p = document.createElement("p");
-    p.textContent = "ทุกกลุ่มคิดจากสูตรตายตัวกับแท่งราคารายวันและปริมาณซื้อขาย ไม่ใช้ AI คัดจากหุ้นไทยทั้งตลาดที่มูลค่าซื้อขายเฉลี่ย 20 วันตั้งแต่ 5 ล้านบาท (ยกเว้นกลุ่มรายการโปรด) แสดงกลุ่มละไม่เกิน " + SCAN_TOP + " อันดับ ราคาช้ากว่าตลาดจริงราว 15 นาที คัดใหม่ชั่วโมงละครั้งในเวลาซื้อขาย เป็นสัญญาณทางเทคนิค ไม่ใช่คำแนะนำซื้อขาย";
+    p.textContent = "ทุกกลุ่มคิดจากสูตรตายตัวกับแท่งราคารายวันและปริมาณซื้อขาย ไม่ใช้ AI คัดจากหุ้นไทยทั้งตลาดที่มูลค่าซื้อขายเฉลี่ย 20 วันตั้งแต่ 5 ล้านบาท (ยกเว้นกลุ่มรายการโปรด) แสดงกลุ่มละไม่เกิน " + SCAN_TOP + " อันดับ ราคาช้ากว่าตลาดจริงราว 15 นาที คัดทั้งตลาดใหม่ชั่วโมงละครั้งในเวลาซื้อขาย ส่วนกลุ่มที่เปิดดูอยู่จะจัดอันดับใหม่จากราคาล่าสุดทุกราว 3 นาที เป็นสัญญาณทางเทคนิค ไม่ใช่คำแนะนำซื้อขาย";
     box.append(p);
     SCAN_DEFS.forEach(([head, items]) => {
       const h = document.createElement("h3"); h.textContent = head; box.append(h);
@@ -1230,7 +1249,7 @@ function fitLayout(count) {
 }
 function selectView(view) {
   if (state.view.t === "board") state.board = [state.cols, state.rows];
-  state.view = view; page = 0;
+  state.view = view; page = 0; scanLiveAt = Date.now() - 90000;   // เข้ากลุ่มคัดกรองแล้วราว 1 นาทีจึงจัดอันดับใหม่ครั้งแรก
   if (view.t === "fav") { if (Array.isArray(state.favLayout)) [state.cols, state.rows] = state.favLayout; }   // รายการโปรดใช้การจัดจอที่ผู้ใช้เลือกเอง
   else if (view.t !== "board") fitLayout(viewList().length);
   else if (Array.isArray(state.board)) [state.cols, state.rows] = state.board;
