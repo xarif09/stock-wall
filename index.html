@@ -32,7 +32,7 @@
   .label, .group > label { color: var(--muted); font-size: 12px; margin-right: 2px; }
   .spacer { flex: 1; }
   .tools { margin-left: auto; gap: 6px; }
-  #clock, #status { font-family: var(--mono); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  #clock, #status, #quota-top { font-family: var(--mono); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
   button, select, input, textarea { font: inherit; color: var(--text); background: var(--bg);
            border: 1px solid var(--line); border-radius: 4px; }
   button, select { padding: 4px 9px; cursor: pointer; }
@@ -163,6 +163,7 @@
   </div>
   <div class="group tools">
   <span id="status"></span>
+  <span id="quota-top" title="จำนวนครั้งที่ตัวดึงราคาดึงข้อมูลไปแล้ววันนี้ จากโควตา 20,000 ครั้งต่อวันของ Google (ล้างใหม่ราวบ่าย 2-3 โมง)"></span>
   <span id="clock" title="เวลาเครื่องนี้"></span>
   <button id="btn-detail" type="button" title="สลับทุกช่องในหน้านี้ระหว่างกราฟกับรายละเอียด">รายละเอียด</button>
   <button id="btn-symbols" type="button">แก้กระดานของฉัน</button>
@@ -1362,12 +1363,14 @@ $("groups-reset").addEventListener("click", () => { $("groups-text").value = gro
 function openSettings() { $("api-url").value = apiUrl(); $("refresh-sec").value = state.refresh; $("dlg-settings").showModal(); showQuota(); }
 // โควตาดึงข้อมูลของ Apps Script วันนี้ (นับโดยตัวดึงราคาเอง ต้องใช้ Code.gs รุ่นที่มีตัวนับ)
 async function showQuota() {
-  const el = $("quota-result"), api = apiUrl(); el.textContent = "";
-  if (!api) return;
+  const el = $("quota-result"), top = $("quota-top"), api = apiUrl(); el.textContent = "";
+  if (!api) { top.textContent = ""; return; }
   try {
     const d = await (await fetch(apiQ(api) + "quota=1")).json();
     el.textContent = d.quota ? "โควตาดึงข้อมูลวันนี้: ใช้ไปแล้ว " + fmt(d.used, 0) + " จาก " + fmt(d.limit, 0) + " ครั้ง (" + (d.used / d.limit * 100).toFixed(1) + "%) · ล้างใหม่ราวบ่าย 2-3 โมง"
       : d.auth ? "" : "ยังดูโควตาไม่ได้ ต้องอัปเดตตัวดึงราคา (Code.gs) เป็นรุ่นใหม่ก่อน";
+    top.textContent = d.quota ? "โควตา " + fmt(d.used, 0) + "/" + fmt(d.limit, 0) + " (" + (d.used / d.limit * 100).toFixed(0) + "%)" : "";
+    top.style.color = d.quota && d.used / d.limit >= 0.8 ? "var(--down)" : "";
   } catch (e) {}
 }
 $("btn-settings").addEventListener("click", openSettings);
@@ -1448,6 +1451,7 @@ favLists(); delete state.favs;
 window.appReady = true;
 if (AUTO.length) { scanRefresh(); scanRun(); }
 setInterval(() => scanRun(), 300000);
+showQuota(); setInterval(() => { if (!document.hidden) showQuota(); }, 120000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) scanRun(); });
 // เว็บที่ใช้ตัวดึงราคาร่วมกัน: เครื่องที่ยังไม่เคยเข้าสู่ระบบจะถูกล็อกไว้จนกว่าจะรู้ว่าไม่ต้องใช้รหัสผ่านหรือใส่รหัสถูก
 if (CONFIG.api && !authKey()) {
