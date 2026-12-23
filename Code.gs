@@ -11,9 +11,35 @@ var RANGE = { '1m': '5d', '5m': '1mo', '15m': '1mo', '60m': '6mo', '1d': '2y', '
 var MAX_BARS = 1200;
 var CACHE_SECONDS = 45;
 
+/* ---- ตัวนับจำนวนครั้งที่ดึงข้อมูลออกไปข้างนอก (โควตาของ Google คือ 20,000 ครั้งต่อวันต่อบัญชี) ---- */
+var QUOTA_LIMIT = 20000, used_ = 0;
+function fetch_(url, opt) { used_++; return UrlFetchApp.fetch(url, opt); }
+function fetchAll_(reqs) { used_ += reqs.length; return UrlFetchApp.fetchAll(reqs); }
+/** วันของโควตานับตามเวลาแปซิฟิก (ราวบ่าย 2-3 โมงเวลาไทย) ซึ่งเป็นช่วงที่ Google ล้างโควตาโดยประมาณ */
+function quotaDay_() { return Utilities.formatDate(new Date(), 'America/Los_Angeles', 'yyyy-MM-dd'); }
+function quotaFlush_() {
+  if (!used_) return;
+  var n = used_; used_ = 0;
+  try {
+    var lock = LockService.getScriptLock(); lock.waitLock(3000);
+    var p = PropertiesService.getScriptProperties(), day = quotaDay_();
+    var cur = p.getProperty('QUOTA_DAY') === day ? +(p.getProperty('QUOTA_USED') || 0) : 0;
+    p.setProperties({ QUOTA_DAY: day, QUOTA_USED: String(cur + n) });
+    lock.releaseLock();
+  } catch (e) {}
+}
+function quota_() {
+  var p = PropertiesService.getScriptProperties();
+  return { quota: true, used: p.getProperty('QUOTA_DAY') === quotaDay_() ? +(p.getProperty('QUOTA_USED') || 0) : 0, limit: QUOTA_LIMIT };
+}
+
 function doGet(e) {
+  try { return handle_(e); } finally { quotaFlush_(); }
+}
+function handle_(e) {
   var p = (e && e.parameter) || {};
   if (!authed_(p.k)) return json_({ auth: 'required' });
+  if (p.quota) return json_(quota_());
   if (p.auth) return json_({ ok: true, password: !!authKey_() });
   if (p.q) return json_(search_(String(p.q)));
   if (p.st) return json_(stStatus_());
@@ -52,7 +78,7 @@ function doGet(e) {
         muteHttpExceptions: true
       };
     });
-    var res = UrlFetchApp.fetchAll(reqs);
+    var res = fetchAll_(reqs);
     res.forEach(function (r, k) {
       var s = need[k];
       try {
@@ -82,7 +108,7 @@ function search_(q) {
   if (hit) return JSON.parse(hit);
   var out = { results: [] };
   try {
-    var r = UrlFetchApp.fetch('https://query1.finance.yahoo.com/v1/finance/search?q=' + encodeURIComponent(q) +
+    var r = fetch_('https://query1.finance.yahoo.com/v1/finance/search?q=' + encodeURIComponent(q) +
       '&quotesCount=12&newsCount=0&listsCount=0&enableFuzzyQuery=false', { muteHttpExceptions: true });
     if (r.getResponseCode() !== 200) throw new Error('Yahoo ตอบ ' + r.getResponseCode());
     var quotes = JSON.parse(r.getContentText()).quotes || [];
@@ -141,7 +167,7 @@ function scan_(p) {
     need.push(x);
   });
   if (need.length) {
-    var res = UrlFetchApp.fetchAll(need.map(function (x) {
+    var res = fetchAll_(need.map(function (x) {
       return { url: 'https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(x) + '?interval=1d&range=2y&includePrePost=false', muteHttpExceptions: true };
     }));
     var put = {};
@@ -211,7 +237,7 @@ function stToken_(force) {
   if (hit) return hit;
   var c = stConfig_();
   var ts = String(Date.now());
-  var res = UrlFetchApp.fetch('https://open-api.settrade.com/api/oam/v1/' + encodeURIComponent(c.broker) + '/broker-apps/' + encodeURIComponent(c.code) + '/login', {
+  var res = fetch_('https://open-api.settrade.com/api/oam/v1/' + encodeURIComponent(c.broker) + '/broker-apps/' + encodeURIComponent(c.code) + '/login', {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true,
     payload: JSON.stringify({ apiKey: c.id, params: '', signature: stSign_(c.secret, c.id + '..' + ts), timestamp: ts })
   });
@@ -234,7 +260,7 @@ function stCandles_(syms, iv) {
     var part = syms.slice(i, i + 5);
     var res;
     try {
-      res = UrlFetchApp.fetchAll(part.map(function (s) {
+      res = fetchAll_(part.map(function (s) {
         return { url: base + encodeURIComponent(s.replace(/\.BK$/, '')), headers: { Authorization: token }, muteHttpExceptions: true };
       }));
     } catch (e) { break; }
@@ -278,7 +304,7 @@ function stStatus_() {
   if (!stConfig_()) return { settrade: false, message: 'ยังไม่ได้ใส่รหัส Settrade ใน Script Properties หุ้นไทยใช้ Yahoo อยู่' };
   try { stToken_(true); } catch (e) { return { settrade: false, message: String(e.message || e) }; }
   var c = stConfig_();
-  var r = UrlFetchApp.fetch('https://marketapi.settrade.com/api/techchart/v3/' + encodeURIComponent(c.broker) + '/candlesticks?interval=1d&limit=5&symbol=PTT',
+  var r = fetch_('https://marketapi.settrade.com/api/techchart/v3/' + encodeURIComponent(c.broker) + '/candlesticks?interval=1d&limit=5&symbol=PTT',
     { headers: { Authorization: stToken_(false) }, muteHttpExceptions: true });
   var d = null; try { d = stParse_(JSON.parse(r.getContentText()), '1d'); } catch (e) {}
   if (!d) return { settrade: false, message: 'เข้าระบบได้ แต่ดึงราคา PTT ไม่ได้ (' + r.getResponseCode() + '): ' + r.getContentText().slice(0, 200) };

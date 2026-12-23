@@ -227,6 +227,7 @@
     <input id="pw-new" type="password" autocomplete="new-password" placeholder="รหัสผ่านใหม่">
     <button id="pw-set" type="button">ตั้งรหัสผ่าน</button> <span id="pw-result" class="credit"></span></div>
   <div class="field"><button id="cfg-link" type="button">คัดลอกลิงก์สำหรับเปิดในเครื่องอื่น</button> <span id="cfg-result" class="credit"></span></div>
+  <div class="field"><span id="quota-result" class="credit"></span></div>
   <div class="field"><button id="st-check" type="button">ตรวจการเชื่อมต่อ Settrade (หุ้นไทย)</button> <span id="st-result" class="credit"></span></div>
   <p class="credit">กราฟวาดด้วย <a href="https://www.tradingview.com/lightweight-charts/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> · หุ้นไทยใช้ Settrade ถ้าตั้งรหัสไว้ใน Apps Script ไม่อย่างนั้นใช้ Yahoo ซึ่งช้าราว 15 นาที</p>
   <div class="dlg-actions">
@@ -1358,7 +1359,17 @@ $("groups-save").addEventListener("click", () => {
   $("dlg-groups").close();
 });
 $("groups-reset").addEventListener("click", () => { $("groups-text").value = groupsToText(DEFAULT_GROUPS); });
-function openSettings() { $("api-url").value = apiUrl(); $("refresh-sec").value = state.refresh; $("dlg-settings").showModal(); }
+function openSettings() { $("api-url").value = apiUrl(); $("refresh-sec").value = state.refresh; $("dlg-settings").showModal(); showQuota(); }
+// โควตาดึงข้อมูลของ Apps Script วันนี้ (นับโดยตัวดึงราคาเอง ต้องใช้ Code.gs รุ่นที่มีตัวนับ)
+async function showQuota() {
+  const el = $("quota-result"), api = apiUrl(); el.textContent = "";
+  if (!api) return;
+  try {
+    const d = await (await fetch(apiQ(api) + "quota=1")).json();
+    el.textContent = d.quota ? "โควตาดึงข้อมูลวันนี้: ใช้ไปแล้ว " + fmt(d.used, 0) + " จาก " + fmt(d.limit, 0) + " ครั้ง (" + (d.used / d.limit * 100).toFixed(1) + "%) · ล้างใหม่ราวบ่าย 2-3 โมง"
+      : d.auth ? "" : "ยังดูโควตาไม่ได้ ต้องอัปเดตตัวดึงราคา (Code.gs) เป็นรุ่นใหม่ก่อน";
+  } catch (e) {}
+}
 $("btn-settings").addEventListener("click", openSettings);
 grid.addEventListener("click", e => { if (e.target.classList.contains("open-settings")) openSettings(); if (e.target.classList.contains("open-login")) showLogin(); });
 function showLogin() { document.body.classList.add("locked"); const d = $("dlg-login"); if (!d.open) { $("login-msg").textContent = ""; $("login-pw").value = ""; d.showModal(); $("login-pw").focus(); } }
