@@ -57,6 +57,13 @@
   #side .side-foot { margin-top: auto; padding-top: 8px; }
   #side .side-foot button { width: 100%; }
   #grid { flex: 1; min-width: 0; min-height: 0; display: grid; gap: 4px; padding: 4px; }
+  #side .scan-bar { display: flex; align-items: center; gap: 4px; padding: 2px 8px 6px; font-size: 11px; color: var(--muted); }
+  #side .scan-bar span { flex: 1; min-width: 0; } #side .scan-bar button { font-size: 11px; padding: 2px 6px; }
+  .rank { position: absolute; left: 6px; bottom: 30px; z-index: 3; pointer-events: none; font-size: 11px; padding: 2px 7px; border-radius: 3px;
+    background: var(--accent); color: #111; font-weight: 600; max-width: calc(100% - 80px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .92; }
+  .scan-table { width: 100%; border-collapse: collapse; font-size: 13px; } .scan-table th, .scan-table td { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: right; }
+  .scan-table th:nth-child(2), .scan-table td:nth-child(2) { text-align: left; } .scan-table tr[tabindex] { cursor: pointer; } .scan-table tr[tabindex]:hover { background: var(--line); }
+  .scan-table .up { color: var(--up); } .scan-table .down { color: var(--down); } #scan-body h3 { margin: 12px 0 4px; font-size: 13px; color: var(--accent); } #scan-body p { margin: 4px 0; line-height: 1.6; font-size: 13px; }
   #side .fav-row { display: flex; align-items: center; } #side .fav-row .item { flex: 1; min-width: 0; }
   #side .fav-edit { padding: 2px 6px; border-color: transparent; background: transparent; color: var(--muted); } #side .fav-edit:hover { color: var(--text); }
   #favmenu { position: fixed; z-index: 60; width: 200px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px; box-shadow: 0 8px 24px #0006; display: grid; gap: 2px; }
@@ -181,6 +188,11 @@
   </div>
 </dialog>
 
+<dialog id="dlg-scan">
+  <h2 id="scan-title"></h2>
+  <div id="scan-body" style="max-height:60vh;overflow:auto"></div>
+  <div class="dlg-actions"><button type="button" data-close class="primary">ปิด</button></div>
+</dialog>
 <dialog id="dlg-groups">
   <h2>แก้กลุ่มและกลุ่มย่อย</h2>
   <p>ขึ้นบรรทัดด้วย <code>#</code> คือกลุ่ม, <code>##</code> คือกลุ่มย่อย, บรรทัดอื่นคือชื่อหุ้น (บรรทัดละ 1 ตัว หรือคั่นด้วยจุลภาค)</p>
@@ -355,6 +367,7 @@ let page = 0;       // หน้าปัจจุบันเมื่อรา
 function viewList() {
   const v = state.view || {};
   if (v.t === "auto") { const sub = AUTO[v.g] && AUTO[v.g].subs[v.s]; return sub ? sub.symbols : []; }
+  if (v.t === "scan") return (scanLists[v.k] || []).slice();
   if (v.t === "fav") return favList(v.f).symbols;
   if (v.t === "group") { const sub = groups()[v.g] && groups()[v.g].subs[v.s]; if (sub) return sub.symbols; state.view = { t: "board" }; }
   return state.symbols;
@@ -411,7 +424,7 @@ function buildAuto(rows) {
   const ord = c => rank.has(c) ? rank.get(c) : 1e6;
   AUTO = [...tree].map(([name, subs]) => ({ name, subs: [...subs].map(([n, symbols]) => ({ name: n, symbols: symbols.sort((a, b) => ord(a) - ord(b) || a.localeCompare(b)) })) }))
     .sort((a, b) => (a.name === "mai") - (b.name === "mai") || a.name.localeCompare(b.name, "th"));
-  if (window.appReady) { renderSide(); if (state.view.t === "auto") render(); }
+  if (window.appReady) { renderSide(); if (state.view.t === "auto") render(); scanRefresh(); scanRun(); }
 }
 const shortName = n => n.replace(/\s+(PUBLIC COMPANY LIMITED|PUBLIC CO\.?,? ?LTD\.?|Common Stock|Ordinary Shares)\b.*$/i, "").trim();
 fetch("catalog.json").then(r => r.ok ? r.json() : null).then(d => {
@@ -600,7 +613,13 @@ function makeCell(i, idx) {
     chgEl: el.querySelector(".chg"), box: el.querySelector(".chart"), legend: el.querySelector(".legend"), msg: el.querySelector(".msg"),
     bars: [], meta: {}, chart: null, s: {}, fitted: false, info: resolve(curList[idx]), calc: {} };
   cell.input.value = curList[idx];
+  if (state.view.t === "scan") {   // กลุ่มคัดกรอง: บอกอันดับและตัวเลขที่ทำให้ติดกลุ่ม
+    const tag = document.createElement("div"); tag.className = "rank";
+    tag.textContent = "#" + (idx + 1) + " · " + ((scanTags[state.view.k] || {})[curList[idx]] || "");
+    cell.box.append(tag); cell.input.readOnly = true;
+  }
   const apply = () => {
+    if (state.view.t === "scan") { cell.input.value = curList[idx]; return; }
     const v = normalize(cell.input.value);
     if (!v) { cell.input.value = curList[idx]; return; }
     cell.input.value = v;
@@ -618,14 +637,14 @@ function makeCell(i, idx) {
     }
   };
   const choose = code => { cell.input.value = code; apply(); cell.input.blur(); };
-  cell.input.addEventListener("input", () => Suggest.show(cell.input, choose, state.view.t === "fav"));
+  cell.input.addEventListener("input", () => { if (state.view.t !== "scan") Suggest.show(cell.input, choose, state.view.t === "fav"); });
   cell.input.addEventListener("keydown", e => {
     if (Suggest.onKey(e)) return;
     if (e.key === "Enter") { apply(); cell.input.blur(); }
     if (e.key === "Escape") { cell.input.value = curList[idx]; cell.input.blur(); }
   });
   cell.input.addEventListener("blur", () => { Suggest.hide(); apply(); });
-  cell.input.addEventListener("focus", () => { cell.input.select(); Suggest.show({ value: "", getBoundingClientRect: () => cell.input.getBoundingClientRect() }, choose); });
+  cell.input.addEventListener("focus", () => { cell.input.select(); if (state.view.t !== "scan") Suggest.show({ value: "", getBoundingClientRect: () => cell.input.getBoundingClientRect() }, choose); });
   const star = el.querySelector(".star");
   const drawStar = () => { const on = allFavs().includes(curList[idx]); star.textContent = on ? "★" : "☆"; star.classList.toggle("on", on); };
   cell.drawStar = drawStar; drawStar();
@@ -1023,6 +1042,155 @@ async function pollYahoo() {
   pollTimer = setTimeout(pollYahoo, Math.max(30, +state.refresh || 60) * 1000);
 }
 
+/* ---------- คัดกรองอัตโนมัติ (หุ้นไทย) : คิดจากสูตรตายตัวกับราคาและปริมาณ ไม่ใช้ AI ---------- */
+const SCAN_KEY = "stock-wall-scan", SCAN_TOP = 20, SCAN_MIN_VALUE = 5e6;
+const SCAN_DEFS = [
+  ["ภาพรวมวันนี้", [
+    ["up", "ขึ้นแรงวันนี้", "% เปลี่ยนแปลงจากราคาปิดวันก่อน เรียงจากมากไปน้อย"],
+    ["down", "ลงแรงวันนี้", "% เปลี่ยนแปลงจากราคาปิดวันก่อน เรียงจากลงมากที่สุด"],
+    ["value", "มูลค่าซื้อขายสูงสุด", "ราคาล่าสุด × ปริมาณวันนี้ (ค่าประมาณ) เรียงจากมากไปน้อย"],
+    ["sector", "อันดับหมวดธุรกิจ", "ค่าเฉลี่ย % เปลี่ยนแปลงของหุ้นในหมวด (นับเฉพาะหมวดที่มีหุ้นผ่านเกณฑ์สภาพคล่องอย่างน้อย 3 ตัว)"]]],
+  ["จับตา", [
+    ["favsig", "รายการโปรดที่มีสัญญาณ", "หุ้นในรายการโปรดทุกชุดที่เข้าเงื่อนไขของกลุ่มใดกลุ่มหนึ่ง หรือขึ้นลงเกิน 3%"],
+    ["volx", "ปริมาณซื้อขายผิดปกติ", "ปริมาณวันนี้ตั้งแต่ 2 เท่าของค่าเฉลี่ย 20 วันก่อนหน้า เรียงตามจำนวนเท่า"],
+    ["multi", "เข้าหลายเงื่อนไขพร้อมกัน", "เข้าเงื่อนไขฝั่งเดียวกันตั้งแต่ 2 ข้อ ฝั่งขึ้น: ทะลุกรอบ, กลับตัว, ย่อในขาขึ้น, ปริมาณผิดปกติและราคาบวก, ขึ้นเกิน 3% ฝั่งลง: หลุดแนวรับ, ปริมาณผิดปกติและราคาลบ, ลงเกิน 3%"],
+    ["limit", "ใกล้เพดาน / ใกล้พื้น", "ขึ้นหรือลงตั้งแต่ 25% ในวันเดียว (เพดานและพื้นของหุ้นไทยคือ 30%)"]]],
+  ["เตรียมเข้า", [
+    ["brk", "ทะลุกรอบขึ้น", "ราคาล่าสุดสูงกว่าจุดสูงสุดของ 20 วันก่อนหน้า และปริมาณตั้งแต่ 1.5 เท่าของค่าเฉลี่ย เรียงตาม % ที่ทะลุ"],
+    ["pull", "ย่อตัวในขาขึ้น", "EMA20 > EMA50 > EMA200 ราคาอยู่เหนือ EMA50 และอยู่ใกล้ EMA20 (ต่ำกว่าไม่เกิน 3% สูงกว่าไม่เกิน 1.5%) เรียงตามความใกล้ EMA20"],
+    ["rev", "กลับตัวหลังลงหลายวัน", "ปิดลงติดกันตั้งแต่ 3 วัน แล้ววันนี้ราคาบวก และปริมาณไม่ต่ำกว่าค่าเฉลี่ย 20 วัน"]]],
+  ["เตรียมออก", [
+    ["brd", "หลุดแนวรับ", "ราคาล่าสุดต่ำกว่าจุดต่ำสุดของ 20 วันก่อนหน้า เรียงตาม % ที่หลุด"],
+    ["ob", "ซื้อมากเกิน (RSI เกิน 70)", "RSI 14 วัน สูงกว่า 70 เรียงจากมากไปน้อย"]]]];
+let scan = { at: 0, full: 0, m: {} }, scanBusy = false, scanNote = "", scanLists = {}, scanTags = {}, scanSectors = [];
+try { const s = JSON.parse(localStorage.getItem(SCAN_KEY) || "null"); if (s && s.m) scan = s; } catch (e) {}
+const scanUniverse = () => [...new Set(AUTO.flatMap(g => g.subs.flatMap(s => s.symbols)))];
+const pct = x => (x >= 0 ? "+" : "") + x.toFixed(2) + "%";
+function scanCompute() {
+  const favs = new Set(allFavs()), rows = [], by = {};
+  for (const sym of new Set([...scanUniverse(), ...favs])) {
+    const info = resolve(sym); if (info.src !== "yahoo") continue;
+    const a = scan.m[info.code]; if (!a) continue;
+    const [c, pc, , , , v, av, hi, lo, e20, e50, e200, rsi, dn] = a;
+    if (!(c > 0) || !(pc > 0)) continue;
+    const thai = sym.startsWith("SET:"), chg = (c / pc - 1) * 100, vr = av > 0 ? v / av : 0;
+    const r = { sym, chg, vr, val: c * v, rsi, dn, thai, liq: thai && av * pc >= SCAN_MIN_VALUE, bull: [], bear: [], warn: [] };
+    r.volx = vr >= 2;
+    r.brk = hi > 0 && c > hi && vr >= 1.5; r.up20 = hi > 0 ? (c / hi - 1) * 100 : 0;
+    r.brd = lo > 0 && c < lo; r.dn20 = lo > 0 ? (c / lo - 1) * 100 : 0;
+    r.pull = e200 != null && e20 > e50 && e50 > e200 && c > e50 && c >= e20 * 0.97 && c <= e20 * 1.015; r.pd = e20 ? (c / e20 - 1) * 100 : 0;
+    r.rev = dn >= 3 && c > pc && vr >= 1;
+    r.ob = rsi != null && rsi > 70;
+    r.lim = thai && Math.abs(chg) >= 25;
+    if (r.brk) r.bull.push("ทะลุกรอบ"); if (r.rev) r.bull.push("กลับตัว"); if (r.pull) r.bull.push("ย่อในขาขึ้น");
+    if (r.volx && chg > 0) r.bull.push("ปริมาณ " + vr.toFixed(1) + " เท่า"); if (chg >= 3) r.bull.push("ขึ้น " + pct(chg));
+    if (r.brd) r.bear.push("หลุดแนวรับ"); if (r.volx && chg < 0) r.bear.push("ปริมาณ " + vr.toFixed(1) + " เท่า"); if (chg <= -3) r.bear.push("ลง " + pct(chg));
+    if (r.ob) r.warn.push("RSI " + rsi.toFixed(0)); if (r.lim) r.warn.push(chg > 0 ? "ใกล้เพดาน" : "ใกล้พื้น");
+    rows.push(r); by[sym] = r;
+  }
+  const pool = rows.filter(r => r.liq), L = {}, T = {};
+  const put = (k, list, tag) => { list = list.slice(0, SCAN_TOP); L[k] = list.map(r => r.sym); T[k] = {}; list.forEach(r => { T[k][r.sym] = tag(r); }); };
+  put("up", pool.filter(r => r.chg > 0).sort((a, b) => b.chg - a.chg), r => pct(r.chg));
+  put("down", pool.filter(r => r.chg < 0).sort((a, b) => a.chg - b.chg), r => pct(r.chg));
+  put("value", pool.filter(r => r.val > 0).sort((a, b) => b.val - a.val), r => "มูลค่า " + fmt(r.val / 1e6, 0) + " ล้านบาท · " + pct(r.chg));
+  put("volx", pool.filter(r => r.volx).sort((a, b) => b.vr - a.vr), r => "ปริมาณ " + r.vr.toFixed(1) + " เท่า · " + pct(r.chg));
+  put("limit", rows.filter(r => r.lim).sort((a, b) => Math.abs(b.chg) - Math.abs(a.chg)), r => (r.chg > 0 ? "ใกล้เพดาน " : "ใกล้พื้น ") + pct(r.chg));
+  put("brk", pool.filter(r => r.brk).sort((a, b) => b.up20 - a.up20), r => "ทะลุ " + pct(r.up20) + " · ปริมาณ " + r.vr.toFixed(1) + " เท่า");
+  put("pull", pool.filter(r => r.pull).sort((a, b) => Math.abs(a.pd) - Math.abs(b.pd)), r => "ห่าง EMA20 " + pct(r.pd));
+  put("rev", pool.filter(r => r.rev).sort((a, b) => b.chg - a.chg), r => "ลง " + r.dn + " วัน แล้ว " + pct(r.chg));
+  put("brd", pool.filter(r => r.brd).sort((a, b) => a.dn20 - b.dn20), r => "หลุด " + pct(r.dn20));
+  put("ob", pool.filter(r => r.ob).sort((a, b) => b.rsi - a.rsi), r => "RSI " + r.rsi.toFixed(1) + " · " + pct(r.chg));
+  const side = r => r.bull.length >= 2 && r.bull.length >= r.bear.length ? 1 : r.bear.length >= 2 ? -1 : 0;
+  put("multi", pool.filter(side).sort((a, b) => side(b) - side(a) || Math.max(b.bull.length, b.bear.length) - Math.max(a.bull.length, a.bear.length) || Math.abs(b.chg) - Math.abs(a.chg)),
+    r => side(r) > 0 ? "ฝั่งขึ้น: " + r.bull.join(" + ") : "ฝั่งลง: " + r.bear.join(" + "));
+  const sig = r => r.bull.length + r.bear.length + r.warn.length;
+  put("favsig", [...favs].map(s => by[s]).filter(r => r && sig(r)).sort((a, b) => sig(b) - sig(a) || Math.abs(b.chg) - Math.abs(a.chg)),
+    r => [...r.bull, ...r.bear, ...r.warn].join(" · "));
+  scanSectors = [];
+  AUTO.forEach((g, gi) => g.subs.forEach((sub, si) => {
+    const m = sub.symbols.map(s => by[s]).filter(r => r && r.liq); if (m.length < 3) return;
+    scanSectors.push({ gi, si, name: g.name + " › " + sub.name, n: m.length, avg: m.reduce((x, r) => x + r.chg, 0) / m.length, up: m.filter(r => r.chg > 0).length, down: m.filter(r => r.chg < 0).length });
+  }));
+  scanSectors.sort((a, b) => b.avg - a.avg);
+  scanLists = L; scanTags = T;
+}
+// เวลาปิดตลาดไทยครั้งล่าสุด (นับ 17:00 เผื่อข้อมูลที่ช้าราว 15 นาที) และตอนนี้อยู่ในเวลาซื้อขายหรือไม่ ไม่ได้นับวันหยุดนักขัตฤกษ์
+function scanPlan(now) {
+  const d = new Date(now + 25200000), wd = d.getUTCDay(), min = d.getUTCHours() * 60 + d.getUTCMinutes(), open = wd >= 1 && wd <= 5;
+  let dd = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 17);
+  if (!(open && min >= 1020)) do { dd -= 86400000; } while ([0, 6].includes(new Date(dd).getUTCDay()));
+  const close = dd - 25200000, live = open && min >= 600 && min < 1020;
+  return { stale: live ? now - scan.at > 3600000 : scan.at < close, max: live ? 3000 : Math.max(60, Math.min(21600, Math.floor((now - close) / 1000))), full: !(scan.full >= close) };
+}
+function scanStatus() {
+  const el = $("scan-status"); if (!el) return;
+  el.textContent = scanNote || (scan.at ? "คัดล่าสุด " + new Date(scan.at).toLocaleString("th-TH", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false }) + " น." : "ยังไม่ได้คัด");
+}
+async function scanRun(force) {
+  const api = apiUrl(), now = Date.now();
+  if (scanBusy || !AUTO.length) return;
+  if (!api) { scanNote = "ต้องตั้งค่าตัวดึงราคาก่อน"; scanStatus(); return; }
+  const plan = scanPlan(now);
+  if (!force && (!plan.stale || document.hidden)) return;
+  const favCodes = allFavs().map(resolve).filter(i => i.src === "yahoo" && !i.code.startsWith("^")).map(i => i.code);
+  let codes = [...new Set([...scanUniverse().map(s => resolve(s).code), ...favCodes])];
+  if (force) plan.full = true;
+  if (!plan.full) { const keep = new Set(favCodes); codes = codes.filter(c => keep.has(c) || (scan.m[c] && scan.m[c][6] * scan.m[c][1] >= SCAN_MIN_VALUE / 2)); }   // ระหว่างวันคัดซ้ำเฉพาะตัวที่มีสภาพคล่อง
+  const queue = []; for (let i = 0; i < codes.length; i += 40) queue.push(codes.slice(i, i + 40));
+  let done = 0, got = 0, stop = "";
+  scanBusy = true; scanNote = "กำลังคัด 0/" + codes.length + " ตัว…"; scanStatus();
+  const worker = async () => {
+    while (queue.length && !stop) {
+      const b = queue.shift();
+      try {
+        const d = await (await fetch(apiQ(api) + "scan=1&max=" + (force ? 300 : plan.max) + "&s=" + encodeURIComponent(b.join(",")))).json();
+        if (d.auth) { stop = "ต้องเข้าสู่ระบบก่อน"; break; }
+        if (!d.scan) { stop = "ต้องอัปเดตตัวดึงราคา (Code.gs) เป็นรุ่นใหม่ก่อน"; break; }
+        for (const k in d.m) if (d.m[k]) { scan.m[k] = d.m[k]; got++; }
+      } catch (e) {}
+      done += b.length; scanNote = "กำลังคัด " + Math.min(done, codes.length) + "/" + codes.length + " ตัว…"; scanStatus();
+    }
+  };
+  await Promise.all([worker(), worker()]);
+  scanBusy = false;
+  if (stop) scanNote = stop;
+  else if (got < codes.length / 2) scanNote = "คัดไม่สำเร็จ จะลองใหม่ภายหลัง";
+  else { scanNote = ""; scan.at = now; if (plan.full) scan.full = now; try { localStorage.setItem(SCAN_KEY, JSON.stringify(scan)); } catch (e) {} }
+  scanRefresh();
+}
+function scanRefresh() {
+  const before = state.view.t === "scan" ? (scanLists[state.view.k] || []).join() : null;
+  scanCompute(); renderSide();
+  if (before !== null && before !== (scanLists[state.view.k] || []).join()) render();
+}
+function scanDialog(kind) {
+  const box = $("scan-body"); box.innerHTML = "";
+  if (kind === "sector") {
+    $("scan-title").textContent = "อันดับหมวดธุรกิจ (ค่าเฉลี่ย % เปลี่ยนแปลงวันนี้)";
+    if (!scanSectors.length) box.textContent = "ยังไม่มีข้อมูลคัดกรอง";
+    const t = document.createElement("table"); t.className = "scan-table";
+    t.innerHTML = "<tr><th>#</th><th>หมวด</th><th>เฉลี่ย</th><th>ขึ้น</th><th>ลง</th><th>ตัว</th></tr>";
+    scanSectors.forEach((s, i) => {
+      const tr = document.createElement("tr"); tr.tabIndex = 0; tr.title = "เปิดกราฟของหมวดนี้";
+      [i + 1, s.name, pct(s.avg), s.up, s.down, s.n].forEach((x, k) => { const td = document.createElement("td"); td.textContent = x; if (k === 2) td.className = s.avg >= 0 ? "up" : "down"; tr.append(td); });
+      const go = () => { $("dlg-scan").close(); selectView({ t: "auto", g: s.gi, s: s.si }); };
+      tr.addEventListener("click", go); tr.addEventListener("keydown", e => { if (e.key === "Enter") go(); });
+      t.append(tr);
+    });
+    if (scanSectors.length) box.append(t);
+  } else {
+    $("scan-title").textContent = "วิธีคัดของแต่ละกลุ่ม";
+    const p = document.createElement("p");
+    p.textContent = "ทุกกลุ่มคิดจากสูตรตายตัวกับแท่งราคารายวันและปริมาณซื้อขาย ไม่ใช้ AI คัดจากหุ้นไทยทั้งตลาดที่มูลค่าซื้อขายเฉลี่ย 20 วันตั้งแต่ 5 ล้านบาท (ยกเว้นกลุ่มรายการโปรด) แสดงกลุ่มละไม่เกิน " + SCAN_TOP + " อันดับ ราคาช้ากว่าตลาดจริงราว 15 นาที คัดใหม่ชั่วโมงละครั้งในเวลาซื้อขาย เป็นสัญญาณทางเทคนิค ไม่ใช่คำแนะนำซื้อขาย";
+    box.append(p);
+    SCAN_DEFS.forEach(([head, items]) => {
+      const h = document.createElement("h3"); h.textContent = head; box.append(h);
+      items.forEach(([, name, rule]) => { const d = document.createElement("p"); const b = document.createElement("b"); b.textContent = name + ": "; d.append(b, rule); box.append(d); });
+    });
+  }
+  $("dlg-scan").showModal();
+}
+
 /* ---------- หน้าจอ ---------- */
 function render() {
   document.documentElement.dataset.theme = state.theme;
@@ -1047,7 +1215,7 @@ function render() {
   if (state.view.t === "fav") for (let i = Math.max(n, 0); i < per; i++) grid.append(makeEmptyCell(i));   // รายการน้อยกว่าตาราง: เติมช่องว่าง
   else if (!n) {
     const e = document.createElement("div"); e.className = "empty";
-    e.innerHTML = state.view.t === "auto" ? "กำลังโหลดรายชื่อหุ้นของกลุ่มนี้…" : state.view.t === "fav" ? "ยังไม่มีรายการโปรด<br>กดดาว ☆ ที่หัวช่องกราฟของหุ้นที่ต้องการ แล้วหุ้นนั้นจะมาอยู่ที่นี่" : "กลุ่มนี้ยังไม่มีหุ้น กดปุ่ม แก้กลุ่ม เพื่อเพิ่ม";
+    e.innerHTML = state.view.t === "scan" ? (scan.at ? "ตอนนี้ไม่มีหุ้นตัวไหนเข้าเงื่อนไขของกลุ่มนี้" : "ยังไม่มีผลคัดกรอง ระบบจะคัดให้เองเมื่อเชื่อมต่อตัวดึงราคาได้") : state.view.t === "auto" ? "กำลังโหลดรายชื่อหุ้นของกลุ่มนี้…" : state.view.t === "fav" ? "ยังไม่มีรายการโปรด<br>กดดาว ☆ ที่หัวช่องกราฟของหุ้นที่ต้องการ แล้วหุ้นนั้นจะมาอยู่ที่นี่" : "กลุ่มนี้ยังไม่มีหุ้น กดปุ่ม แก้กลุ่ม เพื่อเพิ่ม";
     grid.append(e);
   }
   cells.forEach(buildChart);
@@ -1085,6 +1253,23 @@ function renderSide() {
   });
   side.append(sideItem("กระดานของฉัน", v.t === "board" || !Array.isArray(state.board) ? state.cols * state.rows : state.board[0] * state.board[1], v.t === "board", () => selectView({ t: "board" })));
   const label = text => { const h = document.createElement("div"); h.className = "side-label"; h.textContent = text; side.append(h); };
+  label("คัดกรองอัตโนมัติ · หุ้นไทย");
+  const bar = document.createElement("div"); bar.className = "scan-bar";
+  const st = document.createElement("span"); st.id = "scan-status";
+  const again = document.createElement("button"); again.type = "button"; again.textContent = "คัดใหม่"; again.title = "คัดกรองใหม่ทั้งตลาดเดี๋ยวนี้"; again.addEventListener("click", () => scanRun(true));
+  const how = document.createElement("button"); how.type = "button"; how.textContent = "?"; how.title = "วิธีคัดของแต่ละกลุ่ม"; how.addEventListener("click", () => scanDialog("how"));
+  bar.append(st, again, how); side.append(bar);
+  SCAN_DEFS.forEach(([head, items], hi) => {
+    const d = document.createElement("details"); d.dataset.g = "s" + hi;
+    d.open = open.has("s" + hi) || (v.t === "scan" && items.some(([k]) => k === v.k));
+    const sum = document.createElement("summary"); sum.textContent = head; d.append(sum);
+    items.forEach(([k, name, rule]) => {
+      const it = k === "sector" ? sideItem(name, scanSectors.length, false, () => scanDialog("sector"))
+        : sideItem(name, (scanLists[k] || []).length, v.t === "scan" && v.k === k, () => selectView({ t: "scan", k }));
+      it.title = rule; d.append(it);
+    });
+    side.append(d);
+  });
   const addAuto = () => {
     if (!AUTO.length) return;
     label("หุ้นไทยทั้งตลาด ตามหมวดธุรกิจ");
@@ -1112,6 +1297,7 @@ function renderSide() {
   const edit = document.createElement("button"); edit.type = "button"; edit.textContent = "แก้กลุ่มของฉัน";
   edit.addEventListener("click", () => { $("groups-text").value = groupsToText(groups()); $("dlg-groups").showModal(); });
   foot.append(edit); side.append(foot);
+  scanStatus();
 }
 function groupsToText(gs) {
   return gs.map(g => "# " + g.name + "\n" + g.subs.map(sub => "## " + sub.name + "\n" + sub.symbols.join("\n")).join("\n\n")).join("\n\n");
@@ -1249,6 +1435,9 @@ if (Array.isArray(state.groups) && state.groupsVer !== GROUPS_VER) {
 }
 favLists(); delete state.favs;
 window.appReady = true;
+if (AUTO.length) { scanRefresh(); scanRun(); }
+setInterval(() => scanRun(), 300000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) scanRun(); });
 // เว็บที่ใช้ตัวดึงราคาร่วมกัน: เครื่องที่ยังไม่เคยเข้าสู่ระบบจะถูกล็อกไว้จนกว่าจะรู้ว่าไม่ต้องใช้รหัสผ่านหรือใส่รหัสถูก
 if (CONFIG.api && !authKey()) {
   document.body.classList.add("locked");

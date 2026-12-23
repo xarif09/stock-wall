@@ -18,6 +18,7 @@ function doGet(e) {
   if (p.q) return json_(search_(String(p.q)));
   if (p.st) return json_(stStatus_());
   if (p.cfg) return json_(cfgGet_());
+  if (p.scan) return json_(scan_(p));
   var iv = RANGE[p.i] ? p.i : '1d';
   var syms = String(p.s || '').split(',')
     .map(function (s) { return s.trim(); })
@@ -119,6 +120,71 @@ function parseChart_(j) {
 }
 
 function round_(x) { return Math.round(x * 100000) / 100000; }
+
+/* ================= คัดกรองหุ้น ================= */
+/* .../exec?scan=1&max=1800&s=PTT.BK,AOT.BK (ครั้งละไม่เกิน 40 ตัว)
+ * ดึงแท่งรายวัน 2 ปีของแต่ละตัว แล้วคำนวณตัวเลขสรุปด้วยสูตรตายตัว เก็บผลไว้ 6 ชั่วโมง
+ * max = อายุของผลที่เก็บไว้ที่ยอมรับได้ (วินาที) ถ้าเก่ากว่านั้นจึงดึงใหม่
+ * ผลต่อตัว: [ปิดล่าสุด, ปิดวันก่อน, เปิด, สูง, ต่ำ, ปริมาณ, ปริมาณเฉลี่ย 20 วันก่อนหน้า, สูงสุด 20 วันก่อนหน้า, ต่ำสุด 20 วันก่อนหน้า,
+ *             EMA20, EMA50, EMA200, RSI14, จำนวนวันที่ปิดลงติดกันก่อนวันล่าสุด, เวลาแท่งล่าสุด, เวลาที่คำนวณ] */
+var SCAN_TTL = 21600;
+function scan_(p) {
+  var syms = String(p.s || '').split(',')
+    .map(function (x) { return x.trim(); })
+    .filter(function (x) { return /^[A-Za-z0-9.=\-]{1,20}$/.test(x); })
+    .slice(0, 40);
+  var max = Math.max(60, Math.min(SCAN_TTL, +p.max || 1800)) * 1000, now = Date.now();
+  var cache = CacheService.getScriptCache(), out = {}, need = [];
+  var hit = syms.length ? cache.getAll(syms.map(function (x) { return 'sc|' + x; })) : {};
+  syms.forEach(function (x) {
+    try { var a = JSON.parse(hit['sc|' + x] || 'null'); if (a && now - a[a.length - 1] <= max) { out[x] = a; return; } } catch (e) {}
+    need.push(x);
+  });
+  if (need.length) {
+    var res = UrlFetchApp.fetchAll(need.map(function (x) {
+      return { url: 'https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(x) + '?interval=1d&range=2y&includePrePost=false', muteHttpExceptions: true };
+    }));
+    var put = {};
+    res.forEach(function (r, k) {
+      var x = need[k];
+      try {
+        if (r.getResponseCode() !== 200) throw new Error('x');
+        var a = scanCalc_(parseChart_(JSON.parse(r.getContentText())));
+        if (!a) { out[x] = null; return; }
+        a.push(now); out[x] = a; put['sc|' + x] = JSON.stringify(a);
+      } catch (err) { out[x] = null; }
+    });
+    try { cache.putAll(put, SCAN_TTL); } catch (e) {}
+  }
+  return { scan: true, at: now, m: out };
+}
+function scanCalc_(d) {
+  var t = d.t, o = d.o, h = d.h, l = d.l, c = d.c, v = d.v, day = function (x) { return Math.floor((x + 25200) / 86400); };
+  var n = t.length;
+  if (n >= 2 && day(t[n - 1]) === day(t[n - 2])) {   // Yahoo บางครั้งให้แท่งของวันล่าสุดมาซ้ำ 2 แท่ง ใช้แท่งหลัง
+    [t, o, h, l, c, v].forEach(function (a) { a.splice(n - 2, 1); }); n--;
+  }
+  if (n < 30) return null;
+  var from = Math.max(0, n - 21), av = 0, hi = -Infinity, lo = Infinity, k = 0, i;
+  for (i = from; i < n - 1; i++) { av += v[i]; if (h[i] > hi) hi = h[i]; if (l[i] < lo) lo = l[i]; k++; }
+  av = av / k;
+  var ema = function (p) {
+    if (n < p) return null;
+    var e = 0, a = 2 / (p + 1), j;
+    for (j = 0; j < p; j++) e += c[j];
+    e /= p;
+    for (j = p; j < n; j++) e = c[j] * a + e * (1 - a);
+    return round_(e);
+  };
+  var g = 0, ls = 0, rsi = null;
+  for (i = 1; i <= 14; i++) { var df = c[i] - c[i - 1]; if (df > 0) g += df; else ls -= df; }
+  g /= 14; ls /= 14;
+  for (i = 15; i < n; i++) { var d2 = c[i] - c[i - 1]; g = (g * 13 + (d2 > 0 ? d2 : 0)) / 14; ls = (ls * 13 + (d2 < 0 ? -d2 : 0)) / 14; }
+  rsi = ls === 0 ? 100 : Math.round((100 - 100 / (1 + g / ls)) * 10) / 10;
+  var dn = 0;
+  for (i = n - 2; i > 0 && c[i] < c[i - 1]; i--) dn++;
+  return [c[n - 1], c[n - 2], o[n - 1], h[n - 1], l[n - 1], v[n - 1], Math.round(av), hi, lo, ema(20), ema(50), ema(200), rsi, dn, t[n - 1]];
+}
 
 /** กด Run ฟังก์ชันนี้ในหน้าแก้โค้ดเพื่อทดสอบและอนุญาตสิทธิ์ครั้งแรก */
 function test() {
