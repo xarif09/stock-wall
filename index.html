@@ -32,6 +32,8 @@
   .label, .group > label { color: var(--muted); font-size: 12px; margin-right: 2px; }
   .spacer { flex: 1; }
   .tools { margin-left: auto; gap: 6px; }
+  .info { margin-left: auto; gap: 12px; flex-wrap: nowrap; white-space: nowrap; }
+  @media (max-width: 1640px) { #quota-top .long { display: none; } }
   #clock, #status, #quota-top { font-family: var(--mono); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
   button, select, input, textarea { font: inherit; color: var(--text); background: var(--bg);
            border: 1px solid var(--line); border-radius: 4px; }
@@ -40,18 +42,24 @@
   button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #111; font-weight: 600; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
+  /* ระยะห่างสม่ำเสมอ: ปุ่มแถบบนสูงเท่ากันทุกปุ่ม ตัวเลขในเมนูซ้ายตรงแนวเดียวกัน */
+  header { gap: 6px 16px; } header .group { gap: 6px; }
+  header button, header select { height: 30px; padding: 0 10px; line-height: 1; display: inline-flex; align-items: center; }
+  header .label, header .group > label { margin-right: 0; }
+  @media (max-width: 1570px) { header { gap: 5px 10px; } header .group { gap: 4px; } header button, header select { padding: 0 8px; } }
+  header .group.info { gap: 14px; }
   .main { flex: 1; min-height: 0; display: flex; }
   #side { width: 232px; flex: none; overflow-y: auto; background: var(--panel); border-right: 1px solid var(--line);
           padding: 8px 6px; display: flex; flex-direction: column; gap: 2px; }
   #side[hidden] { display: none; }
   #side .item { display: flex; justify-content: space-between; align-items: center; gap: 6px; width: 100%; text-align: left;
-          border-color: transparent; background: transparent; padding: 5px 8px; }
+          border-color: transparent; background: transparent; padding: 5px 32px 5px 8px; min-height: 32px; line-height: 1.35; }
   #side .item:hover { border-color: var(--line); }
   #side .item .count { font-family: var(--mono); font-size: 11px; color: var(--muted); }
   #side .item[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #111; font-weight: 600; }
   #side .item[aria-pressed="true"] .count { color: #111; }
   #side details > summary { cursor: pointer; padding: 6px 8px; font-weight: 600; font-size: 13px; color: var(--muted); }
-  #side details .item { padding-left: 24px; }
+  #side details .item { padding-left: 18px; }
   #side .side-label { padding: 12px 8px 4px; font-size: 11px; color: var(--accent); font-weight: 600; border-top: 1px solid var(--line); margin-top: 8px; }
   button:disabled { opacity: .4; cursor: default; }
   #side .side-foot { margin-top: auto; padding-top: 8px; }
@@ -64,7 +72,7 @@
   .scan-table { width: 100%; border-collapse: collapse; font-size: 13px; } .scan-table th, .scan-table td { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: right; }
   .scan-table th:nth-child(2), .scan-table td:nth-child(2) { text-align: left; } .scan-table tr[tabindex] { cursor: pointer; } .scan-table tr[tabindex]:hover { background: var(--line); }
   .scan-table .up { color: var(--up); } .scan-table .down { color: var(--down); } #scan-body h3 { margin: 12px 0 4px; font-size: 13px; color: var(--accent); } #scan-body p { margin: 4px 0; line-height: 1.6; font-size: 13px; }
-  #side .fav-row { display: flex; align-items: center; } #side .fav-row .item { flex: 1; min-width: 0; }
+  #side .fav-row { position: relative; } #side .fav-row .fav-edit { position: absolute; right: 3px; top: 50%; transform: translateY(-50%); margin: 0; }
   #side .fav-edit { padding: 2px 6px; border-color: transparent; background: transparent; color: var(--muted); } #side .fav-edit:hover { color: var(--text); }
   #favmenu { position: fixed; z-index: 60; width: 200px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px; box-shadow: 0 8px 24px #0006; display: grid; gap: 2px; }
   #favmenu button { text-align: left; border-color: transparent; background: transparent; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -104,8 +112,8 @@
   .legend { position: absolute; left: 6px; top: 4px; z-index: 3; pointer-events: none; font-family: var(--mono);
             font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; display: flex; flex-wrap: wrap; gap: 0 8px; right: 64px; }
   .legend b { font-weight: 500; color: var(--text); }
-  @container (max-width: 430px) { .legend { flex-wrap: nowrap; white-space: nowrap; overflow: hidden; } .cell-head .name { display: none; } }
-  @container (max-width: 340px) { .cell-head .cur { display: none; } .cell-head { gap: 3px; } .cell-head .chg { padding: 1px 3px; } }
+  @container (max-width: 430px) { .legend { flex-wrap: nowrap; white-space: nowrap; overflow: hidden; } .cell-head .name { display: none; } .cell-head input { flex: 1 1 4.2em; } }
+  @container (max-width: 340px) { .cell-head .cur { display: none; } .cell-head { gap: 2px; } .cell-head .chg { padding: 1px 3px; } .cell-head button { padding: 1px 3px; } }
   .msg { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; text-align: center; padding: 14px;
          color: var(--muted); font-size: 13px; line-height: 1.6; background: var(--panel); }
   .msg[hidden] { display: none; }
@@ -151,6 +159,11 @@
   <h1><span>▮</span> กระดานกราฟหุ้น</h1>
   <div class="group" id="layouts" role="group" aria-label="จำนวนกราฟ"><span class="label">จัดจอ</span></div>
   <div class="group" id="intervals" role="group" aria-label="ช่วงเวลา"><span class="label">ช่วงเวลา</span></div>
+  <div class="group info">
+  <span id="status"></span>
+  <span id="quota-top" title="จำนวนครั้งที่ตัวดึงราคาดึงข้อมูลไปแล้ววันนี้ จากโควตา 20,000 ครั้งต่อวันของ Google (ล้างใหม่ราวบ่าย 2-3 โมง)"></span>
+  <span id="clock" title="เวลาเครื่องนี้"></span>
+  </div>
   <div class="group" id="indicators" role="group" aria-label="อินดิเคเตอร์"><span class="label">อินดิเคเตอร์</span></div>
   <div class="group">
     <label for="style">รูปแบบ</label>
@@ -162,9 +175,6 @@
     <button id="page-next" type="button" title="หน้าถัดไป (PageDown)">▶</button>
   </div>
   <div class="group tools">
-  <span id="status"></span>
-  <span id="quota-top" title="จำนวนครั้งที่ตัวดึงราคาดึงข้อมูลไปแล้ววันนี้ จากโควตา 20,000 ครั้งต่อวันของ Google (ล้างใหม่ราวบ่าย 2-3 โมง)"></span>
-  <span id="clock" title="เวลาเครื่องนี้"></span>
   <button id="btn-detail" type="button" title="สลับทุกช่องในหน้านี้ระหว่างกราฟกับรายละเอียด">รายละเอียด</button>
   <button id="btn-symbols" type="button">แก้กระดานของฉัน</button>
   <button id="btn-settings" type="button">⚙ ตั้งค่า</button>
@@ -1388,7 +1398,7 @@ async function showQuota() {
     const d = await (await fetch(apiQ(api) + "quota=1")).json();
     el.textContent = d.quota ? "โควตาดึงข้อมูลวันนี้: ใช้ไปแล้ว " + fmt(d.used, 0) + " จาก " + fmt(d.limit, 0) + " ครั้ง (" + (d.used / d.limit * 100).toFixed(1) + "%) · ล้างใหม่ราวบ่าย 2-3 โมง"
       : d.auth ? "" : "ยังดูโควตาไม่ได้ ต้องอัปเดตตัวดึงราคา (Code.gs) เป็นรุ่นใหม่ก่อน";
-    top.textContent = d.quota ? "โควตา " + fmt(d.used, 0) + "/" + fmt(d.limit, 0) + " (" + (d.used / d.limit * 100).toFixed(0) + "%)" : "";
+    top.innerHTML = d.quota ? 'โควตา <span class="long">' + fmt(d.used, 0) + "/" + fmt(d.limit, 0) + " · </span>" + (d.used / d.limit * 100).toFixed(0) + "%" : "";
     top.style.color = d.quota && d.used / d.limit >= 0.8 ? "var(--down)" : "";
   } catch (e) {}
 }
