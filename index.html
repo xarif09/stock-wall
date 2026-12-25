@@ -64,6 +64,30 @@
   button:disabled { opacity: .4; cursor: default; }
   #side .side-foot { margin-top: auto; padding-top: 8px; }
   #side .side-foot button { width: 100%; }
+  .stage { flex: 1; min-width: 0; min-height: 0; display: flex; position: relative; }
+  body.ana header .group:not(.info):not(.tools), body.ana #btn-detail, body.ana #btn-symbols { display: none; }
+  .ana-link { position: absolute; right: 0; bottom: 0; z-index: 3; height: 24px; padding: 0 5px; display: flex; align-items: center; font-size: 11px; color: var(--accent); background: var(--panel); text-decoration: none; }
+  .ana-link:hover { text-decoration: underline; }
+  .ana-btn { display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border: 1px solid var(--line); border-radius: 4px; color: var(--accent); text-decoration: none; font-size: 13px; } .ana-btn:hover { border-color: var(--muted); }
+  .detail .ana-btn { height: 24px; margin-bottom: 6px; }
+  #analysis { position: absolute; inset: 0; z-index: 10; overflow: auto; background: var(--bg); padding: 0 12px 12px; } #analysis[hidden] { display: none; }
+  .ana-head { position: sticky; top: 0; z-index: 12; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 0; background: var(--bg); }
+  .ana-head h2 { margin: 0; font-size: 18px; font-family: var(--mono); } .ana-head button, .ana-head input { height: 28px; padding: 0 10px; font-size: 13px; } .ana-head input { width: 210px; } #ana-star.on { color: var(--accent); }
+  .ana-name { color: var(--muted); font-size: 13px; } .ana-price { font-family: var(--mono); font-size: 18px; } .ana-head .chg { font-family: var(--mono); padding: 2px 8px; border-radius: 3px; }
+  .ana-wait { padding: 60px 20px; text-align: center; color: var(--muted); }
+  .ana-body { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 12px; align-items: start; } .ana-main, .ana-side { display: grid; gap: 12px; min-width: 0; }
+  .ana-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .ana-card { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 12px; min-width: 0; font-size: 13px; }
+  .ana-card h3 { margin: 0 0 8px; font-size: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; } .ana-key { font-weight: 400; font-size: 12px; color: var(--muted); } .ana-key i { font-style: normal; }
+  .ana-range { margin-left: auto; display: flex; gap: 4px; } .ana-range button { font-size: 12px; padding: 2px 8px; }
+  #ana-chart { height: clamp(320px, 56vh, 760px); }
+  .ana-card table { width: 100%; border-collapse: collapse; } .ana-card table + table { margin-top: 8px; border-top: 1px solid var(--line); }
+  .ana-card td, .ana-card th { padding: 4px 6px; text-align: right; } .ana-card th { color: var(--muted); font-weight: 400; font-size: 12px; } .ana-card td:first-child, .ana-card th:first-child { text-align: left; padding-left: 0; }
+  .ana-card td:not(:first-child) { font-family: var(--mono); font-variant-numeric: tabular-nums; } .ana-card tr.now td { background: color-mix(in srgb, var(--accent) 14%, transparent); font-weight: 600; } .ana-card a { color: var(--accent); }
+  #analysis .up { color: var(--up); } #analysis .down { color: var(--down); } #analysis .note { color: var(--muted); font-size: 12px; line-height: 1.6; margin: 8px 0 0; }
+  .ana-tally { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 6px; } .ana-sig { list-style: none; margin: 0; padding: 0; } .ana-sig li { padding: 5px 0; border-top: 1px solid var(--line); line-height: 1.5; } .ana-sig i { font-style: normal; margin-right: 6px; color: var(--muted); } .ana-sig span { color: var(--muted); margin-right: 8px; }
+  .ana-grp { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; text-align: left; margin-top: 4px; } .ana-grp small { color: var(--muted); text-align: right; }
+  @media (max-width: 1100px) { .ana-body { grid-template-columns: minmax(0, 1fr); } } @media (max-width: 760px) { .ana-two { grid-template-columns: minmax(0, 1fr); } .ana-head input { width: 100%; } }
   #grid { flex: 1; min-width: 0; min-height: 0; display: grid; gap: 4px; padding: 4px; }
   #side .scan-bar { display: flex; align-items: center; gap: 4px; padding: 2px 8px 6px; font-size: 11px; color: var(--muted); }
   #side .scan-bar span { flex: 1; min-width: 0; } #side .scan-bar button { font-size: 11px; padding: 2px 6px; }
@@ -185,7 +209,7 @@
 
 <div class="main">
   <aside id="side" aria-label="กลุ่มหุ้น"></aside>
-  <main id="grid"></main>
+  <div class="stage"><main id="grid"></main><article id="analysis" aria-label="วิเคราะห์หุ้นรายตัว" hidden></article></div>
 </div>
 
 <dialog id="dlg-symbols">
@@ -620,7 +644,7 @@ function makeCell(i, idx) {
   const el = document.createElement("section"); el.className = "cell";
   el.innerHTML = '<div class="cell-head"><input aria-label="ชื่อหุ้นช่องที่ ' + (i + 1) + '" title="พิมพ์ชื่อย่อหรือชื่อบริษัท แล้วเลือกจากรายการ หรือกด Enter" id="sym-' + i + '" spellcheck="false" autocomplete="off" placeholder="ค้นหาหุ้น">' +
     '<span class="name"></span><span class="price"></span><span class="cur"></span><span class="chg"></span><button type="button" class="info-btn" title="สลับระหว่างกราฟกับรายละเอียดของตัวนี้">ⓘ</button><button type="button" class="star" title="เพิ่ม/เอาออกจากรายการโปรด">☆</button><button type="button" class="max-btn" title="ขยาย/ย่อกราฟนี้">⤢</button></div>' +
-    '<div class="chart"><div class="legend"></div><div class="msg"></div><div class="detail" hidden></div></div>';
+    '<div class="chart"><div class="legend"></div><div class="msg"></div><div class="detail" hidden></div><a class="ana-link" title="เปิดหน้าวิเคราะห์ของตัวนี้">วิเคราะห์</a></div>';
   const cell = { i, idx, el, input: el.querySelector("input"), nameEl: el.querySelector(".name"), priceEl: el.querySelector(".price"), curEl: el.querySelector(".cur"),
     chgEl: el.querySelector(".chg"), box: el.querySelector(".chart"), legend: el.querySelector(".legend"), msg: el.querySelector(".msg"),
     bars: [], meta: {}, chart: null, s: {}, fitted: false, info: resolve(curList[idx]), calc: {} };
@@ -665,6 +689,8 @@ function makeCell(i, idx) {
     if (state.view.t === "fav") { curList.splice(idx, 1); save(); renderSide(); render(); }   // อยู่ในหน้ารายการโปรด: เอาออกจากชุดนี้
     else favMenu(star, sym);
   });
+  const al = el.querySelector(".ana-link"), setLink = () => { al.href = anaHref(curList[idx]); }; setLink();
+  ["mouseenter", "focus", "mousedown", "touchstart", "click"].forEach(ev => al.addEventListener(ev, setLink, { passive: true }));   // ช่องนี้อาจถูกเปลี่ยนเป็นหุ้นตัวอื่น
   cell.detail = el.querySelector(".detail"); cell.infoBtn = el.querySelector(".info-btn");
   cell.infoBtn.addEventListener("click", () => setDetail(cell, cell.detail.hidden));
   if (detailOpen.has(curList[idx])) setDetail(cell, true, true);
@@ -725,7 +751,7 @@ async function drawDetail(cell) {
   const avg = vol && dayKey(M[0].time) === dayKey(last.time) ? val / vol : (last.high + last.low + last.close) / 3;
   const kv = (k, v, c) => "<div><span>" + k + '</span><b class="' + (c || "") + '">' + v + "</b></div>";
   const chg = prev != null ? last.close - prev : null;
-  let h = '<div class="kv">' + kv("ล่าสุด", f(last.close) + " " + cur, cls(chg)) +
+  let h = '<a class="ana-btn" href="' + anaHref(sym) + '">เปิดหน้าวิเคราะห์ ›</a><div class="kv">' + kv("ล่าสุด", f(last.close) + " " + cur, cls(chg)) +
     (chg != null ? kv("เปลี่ยนแปลง", sign(chg, pr) + " (" + sign(chg / prev * 100, 2) + "%)", cls(chg)) : "") +
     kv("ปริมาณ", fmt(last.volume, 0)) + kv("มูลค่า (ประมาณ)", fmtVol(avg * last.volume)) +
     kv("เปิด", f(last.open), prev != null ? cls(last.open - prev) : "") + kv("ปิดก่อนหน้า", prev != null ? f(prev) : "–") +
@@ -1045,7 +1071,7 @@ async function loadAll() {
 }
 async function pollYahoo() {
   const seq = loadSeq;
-  if (!document.hidden && apiUrl()) {
+  if (!document.hidden && !anaSym && apiUrl()) {   // เปิดหน้าวิเคราะห์อยู่: พักการอัปเดตกระดานเพื่อประหยัดโควตา
     let ok = true;
     await loadYahoo(seq).catch(() => { ok = false; });
     if (seq !== loadSeq) return;
@@ -1222,6 +1248,203 @@ function scanDialog(kind) {
   $("dlg-scan").showModal();
 }
 
+/* ---------- หน้าวิเคราะห์รายตัว : คิดจากสูตรตายตัวกับแท่งรายวัน ไม่ใช้ AI ---------- */
+// เปิดด้วยลิงก์ #a=SET:PTT จึงกดย้อนกลับ เปิดแท็บใหม่ หรือบุ๊กมาร์กได้
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+const anaHref = sym => "#a=" + encodeURIComponent(sym);
+let anaSym = "", anaLast = "", anaChart = null, anaSeq = 0, anaRange = 125;
+const anaCache = new Map();
+let anaBench = { at: 0, bars: null };
+function anaFromHash() {
+  const m = /^#a=(.+)$/.exec(location.hash); if (!m) return "";
+  try { return normalize(decodeURIComponent(m[1])) || ""; } catch (e) { return ""; }
+}
+function anaClose() { if (!anaSym) return; history.pushState(null, "", location.pathname + location.search); anaRoute(); }
+function anaRoute() {
+  const sym = anaFromHash(), was = anaSym;
+  anaSym = sym; anaSeq++;
+  document.body.classList.toggle("ana", !!sym); $("analysis").hidden = !sym;
+  if (sym) { anaLast = sym; if (sym !== was) { anaDrop(); $("analysis").scrollTop = 0; } anaOpen(sym); }
+  else { anaDrop(); $("analysis").innerHTML = ""; if (was) loadAll(); }
+  renderSide();
+}
+function anaDrop() { if (anaChart) { anaChart.remove(); anaChart = null; } }
+window.addEventListener("hashchange", anaRoute);
+window.addEventListener("popstate", () => { if (anaFromHash() !== anaSym) anaRoute(); });
+
+// รวมแท่งย่อยเป็นแท่งวัน และตัดแท่งของวันเดียวกันที่แหล่งข้อมูลให้มาซ้ำ (ใช้แท่งหลัง)
+function byDay(bars, merge) {
+  const out = [];
+  for (const b of bars) {
+    const t = dayKey(b.time) * 86400, p = out[out.length - 1];
+    if (!p || p.time !== t) out.push({ ...b, time: t });
+    else if (merge) { p.high = Math.max(p.high, b.high); p.low = Math.min(p.low, b.low); p.close = b.close; p.volume += b.volume; }
+    else out[out.length - 1] = { ...b, time: t };
+  }
+  return out;
+}
+async function anaDaily(info) {
+  const d = await fetchBars(info, "1d"); let bars = byDay(d.bars);
+  if (bars.length < 5) { const h = byDay((await fetchBars(info, "1h")).bars, true); if (h.length > bars.length) bars = h; }
+  return { meta: d.meta, bars };
+}
+async function anaMarket() {   // ดัชนี SET รายวัน (ย้อนหลังราว 6 เดือน) ใช้เทียบว่าหุ้นแข็งหรืออ่อนกว่าตลาด
+  if (!anaBench.bars || Date.now() - anaBench.at > 900000) anaBench = { at: Date.now(), bars: byDay((await fetchBars(resolve("SET:SET"), "1h")).bars, true) };
+  return anaBench.bars;
+}
+function atr(D, n = 14) {
+  const o = Array(D.length).fill(null); let a = 0;
+  for (let i = 1; i < D.length; i++) {
+    const tr = Math.max(D[i].high - D[i].low, Math.abs(D[i].high - D[i - 1].close), Math.abs(D[i].low - D[i - 1].close));
+    if (i <= n) { a += tr / n; if (i === n) o[i] = a; } else { a = (a * (n - 1) + tr) / n; o[i] = a; }
+  }
+  return o;
+}
+// แนวรับ/แนวต้าน: จุดกลับตัว (สูงหรือต่ำสุดในช่วง 5 วันก่อนและหลัง) ในรอบ 1 ปี รวมจุดที่อยู่ใกล้กันเป็นระดับเดียว
+function anaLevels(D, price, tol) {
+  const S = D.slice(-250), pts = [], w = 5;
+  for (let i = w; i < S.length - w; i++) {
+    const seg = S.slice(i - w, i + w + 1);
+    if (S[i].high >= Math.max(...seg.map(b => b.high))) pts.push(S[i].high);
+    if (S[i].low <= Math.min(...seg.map(b => b.low))) pts.push(S[i].low);
+  }
+  pts.sort((a, b) => a - b);
+  const g = [];
+  for (const p of pts) { const q = g[g.length - 1]; if (q && p - q.sum / q.n <= tol) { q.sum += p; q.n++; } else g.push({ sum: p, n: 1 }); }
+  const lv = g.map(q => ({ p: q.sum / q.n, n: q.n }));
+  return { sup: lv.filter(x => x.p < price).reverse().slice(0, 3), res: lv.filter(x => x.p > price).slice(0, 3) };
+}
+// สถิติย้อนหลังของหุ้นตัวนี้เอง: หลังเกิดสัญญาณแต่ละแบบ อีก 10 วันทำการราคาเปลี่ยนไปเท่าไร
+function anaHistory(D, R, E20, E50) {
+  const n = D.length, H = 10, C = D.map(b => b.close), rule = {
+    "ทะลุจุดสูงสุด 20 วัน": i => C[i] > Math.max(...D.slice(i - 20, i).map(b => b.high)) && !(i > 20 && C[i - 1] > Math.max(...D.slice(i - 21, i - 1).map(b => b.high))),
+    "หลุดจุดต่ำสุด 20 วัน": i => C[i] < Math.min(...D.slice(i - 20, i).map(b => b.low)) && !(i > 20 && C[i - 1] < Math.min(...D.slice(i - 21, i - 1).map(b => b.low))),
+    "RSI ขึ้นเกิน 70": i => R[i] > 70 && R[i - 1] <= 70,
+    "RSI กลับขึ้นเหนือ 30": i => R[i] >= 30 && R[i - 1] < 30,
+    "EMA20 ตัดขึ้นเหนือ EMA50": i => E50[i - 1] != null && E20[i] > E50[i] && E20[i - 1] <= E50[i - 1],
+    "EMA20 ตัดลงใต้ EMA50": i => E50[i - 1] != null && E20[i] < E50[i] && E20[i - 1] >= E50[i - 1] };
+  const stat = a => { if (!a.length) return { n: 0 }; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return { n: a.length, med: s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2, up: a.filter(x => x > 0).length / a.length * 100 }; };
+  const all = []; for (let i = 21; i + H < n; i++) all.push((C[i + H] / C[i] - 1) * 100);
+  return { base: stat(all), rows: Object.entries(rule).map(([name, f]) => { const a = []; for (let i = 21; i + H < n; i++) if (f(i)) a.push((C[i + H] / C[i] - 1) * 100); return { name, ...stat(a) }; }) };
+}
+function analyse(D, mk, live) {
+  const n = D.length - 1, C = D.map(b => b.close), last = D[n], c = last.close, pc = C[n - 1];
+  const E20 = ema(C, 20), E50 = ema(C, 50), E200 = ema(C, 200), R = rsi(C), M = macd(C), A = atr(D);
+  const e20 = E20[n], e50 = E50[n], e200 = E200[n], r = R[n], a = A[n];
+  const W = D.slice(Math.max(0, n - 20), n), av = W.reduce((x, b) => x + b.volume, 0) / W.length, hi20 = Math.max(...W.map(b => b.high)), lo20 = Math.min(...W.map(b => b.low));
+  const Y = D.slice(-252), hi1y = Math.max(...Y.map(b => b.high)), lo1y = Math.min(...Y.map(b => b.low));
+  const ret = k => n >= k ? (c / C[n - k] - 1) * 100 : null;
+  const mret = k => {   // ผลตอบแทนของดัชนีในช่วงวันที่เดียวกัน
+    if (!mk || n < k) return null; const at = t => { let x = null; for (const b of mk) { if (b.time > t) break; x = b; } return x; };
+    const p = at(D[n - k].time), q = at(last.time); return p && q && p.time < q.time ? (q.close / p.close - 1) * 100 : null; };
+  const vr = av > 0 ? last.volume / av : null, chg = (c / pc - 1) * 100, sig = [];
+  const add = (g, v, t) => sig.push({ g, v, t });
+  if (e200 != null) add("แนวโน้ม", c > e200 ? 1 : -1, "ราคาอยู่" + (c > e200 ? "เหนือ" : "ใต้") + "เส้น EMA200 (แนวโน้มระยะยาว)");
+  if (e50 != null) add("แนวโน้ม", e20 > e50 ? 1 : -1, "EMA20 อยู่" + (e20 > e50 ? "เหนือ" : "ใต้") + " EMA50 (แนวโน้มระยะกลาง)");
+  if (e20 != null && E20[n - 5] != null) { const s = (e20 / E20[n - 5] - 1) * 100; add("แนวโน้ม", s > 0.3 ? 1 : s < -0.3 ? -1 : 0, "EMA20 " + (s > 0.3 ? "กำลังชันขึ้น" : s < -0.3 ? "กำลังลาดลง" : "เกือบราบ") + " (" + pct(s) + " ใน 5 วัน)"); }
+  if (r != null) add("แรงส่ง", r > 70 || r < 30 ? 0 : r >= 55 ? 1 : r <= 45 ? -1 : 0, "RSI " + r.toFixed(1) + (r > 70 ? " สูงเกิน 70 ราคาขึ้นมาเร็ว" : r < 30 ? " ต่ำกว่า 30 ราคาลงมาเร็ว" : r >= 55 ? " แรงซื้อเด่นกว่า" : r <= 45 ? " แรงขายเด่นกว่า" : " อยู่กลางๆ"));
+  if (M.line[n] != null && M.sig[n] != null) add("แรงส่ง", M.line[n] > M.sig[n] ? 1 : -1, "เส้น MACD อยู่" + (M.line[n] > M.sig[n] ? "เหนือ" : "ใต้") + "เส้นสัญญาณ");
+  add("กรอบราคา", c > hi20 ? 1 : c < lo20 ? -1 : 0, c > hi20 ? "ทะลุจุดสูงสุดของ 20 วันก่อนหน้า" : c < lo20 ? "หลุดจุดต่ำสุดของ 20 วันก่อนหน้า" : "ยังอยู่ในกรอบ 20 วัน");
+  if (vr != null && last.volume > 0) add("ปริมาณ", vr >= 1.5 ? (chg > 0 ? 1 : chg < 0 ? -1 : 0) : 0, "ปริมาณ " + vr.toFixed(1) + " เท่าของค่าเฉลี่ย 20 วัน" + (vr >= 1.5 ? (chg > 0 ? " พร้อมราคาขึ้น" : chg < 0 ? " พร้อมราคาลง" : "") : live ? " (วันนี้ยังซื้อขายไม่จบ)" : ""));
+  const r3 = ret(60), m3 = mret(60), r1 = ret(20), m1 = mret(20);
+  if (r1 != null && m1 != null) { const d = r1 - m1; add("เทียบตลาด", d > 2 ? 1 : d < -2 ? -1 : 0, "1 เดือน " + (d > 2 ? "แข็งกว่า" : d < -2 ? "อ่อนกว่า" : "ใกล้เคียง") + "ดัชนี SET (ต่างกัน " + d.toFixed(1) + " จุด%)"); }
+  if (r3 != null && m3 != null) { const d = r3 - m3; add("เทียบตลาด", d > 4 ? 1 : d < -4 ? -1 : 0, "3 เดือน " + (d > 4 ? "แข็งกว่า" : d < -4 ? "อ่อนกว่า" : "ใกล้เคียง") + "ดัชนี SET (ต่างกัน " + d.toFixed(1) + " จุด%)"); }
+  const L = D.slice(-21).map(b => b.close), lr = L.slice(1).map((x, i) => Math.log(x / L[i])), mu = lr.reduce((x, y) => x + y, 0) / lr.length;
+  const vol = Math.sqrt(lr.reduce((x, y) => x + (y - mu) ** 2, 0) / (lr.length - 1)) * Math.sqrt(252) * 100;
+  let pk = -Infinity, dd = 0; for (const b of Y) { pk = Math.max(pk, b.close); dd = Math.min(dd, (b.close / pk - 1) * 100); }
+  return { c, pc, chg, e20, e50, e200, r, a, av, vr, hi20, lo20, hi1y, lo1y, sig, vol, dd, val: W.reduce((x, b) => x + b.volume * b.close, 0) / W.length,
+    rets: [["1 สัปดาห์", 5], ["1 เดือน", 20], ["3 เดือน", 60], ["6 เดือน", 120], ["1 ปี", 250]].map(([t, k]) => ({ t, r: ret(k), m: mret(k) })),
+    lv: anaLevels(D, c, Math.max(a ? a * 0.6 : 0, c * 0.01)), hist: anaHistory(D, R, E20, E50), E20, E50, E200, R, M };
+}
+async function anaOpen(sym) {
+  const box = $("analysis"), seq = anaSeq, info = resolve(sym);
+  let hit = anaCache.get(sym);
+  if (!hit) box.innerHTML = anaHead(sym, null) + '<div class="ana-wait">กำลังโหลดข้อมูล…</div>', anaBind(sym);
+  if (!hit || Date.now() - hit.at > 60000) {
+    const thai = info.src === "yahoo" && /\.BK$/.test(info.code) && info.code !== "^SET.BK";
+    const [d, m] = await Promise.allSettled([anaDaily(info), thai ? anaMarket() : Promise.resolve(null)]);
+    if (d.status === "fulfilled") { hit = { at: Date.now(), ...d.value, mk: m.status === "fulfilled" ? m.value : null }; anaCache.set(sym, hit); }
+    else if (!hit) {
+      if (seq !== anaSeq) return;
+      box.innerHTML = anaHead(sym, null) + '<div class="ana-wait">โหลดข้อมูลไม่ได้: ' + esc(d.reason && d.reason.message) + "</div>"; anaBind(sym); return;
+    }
+  }
+  if (seq === anaSeq) anaDraw(sym, info, hit);
+}
+function anaHead(sym, x) {
+  const at = curList.indexOf(sym), go = (k, t, lab) => at >= 0 && curList[at + k] ? '<a class="ana-btn" href="' + anaHref(curList[at + k]) + '" title="' + esc(curList[at + k]) + '">' + lab + "</a>" : "";
+  const s = SEARCH.find(e => e.code === sym);
+  return '<div class="ana-head"><button type="button" id="ana-back">← กลับ</button><h2>' + esc(sym) + '</h2><span class="ana-name">' + esc(s ? s.name : x && x.name) + "</span>" +
+    (x ? '<b class="ana-price">' + x.price + '</b><span class="chg ' + (x.chg >= 0 ? "up" : "down") + '">' + pct(x.chg) + "</span>" : "") +
+    '<span class="spacer"></span>' + go(-1, "", "◀ ก่อนหน้า") + go(1, "", "ถัดไป ▶") + '<button type="button" id="ana-star">☆ รายการโปรด</button><input id="ana-find" placeholder="ค้นหาตัวอื่นเพื่อวิเคราะห์" spellcheck="false" autocomplete="off" aria-label="ค้นหาหุ้นเพื่อวิเคราะห์"></div>';
+}
+function anaBind(sym) {
+  $("ana-back").addEventListener("click", anaClose);
+  const star = $("ana-star"), on = allFavs().includes(sym); star.textContent = (on ? "★" : "☆") + " รายการโปรด"; star.classList.toggle("on", on);
+  star.addEventListener("click", () => favMenu(star, sym));
+  const inp = $("ana-find"), pick = code => { Suggest.hide(); const v = normalize(code); inp.value = ""; inp.blur(); if (v) location.hash = anaHref(v); };
+  inp.addEventListener("input", () => Suggest.show(inp, pick, true));
+  inp.addEventListener("keydown", e => { if (Suggest.onKey(e)) return; if (e.key === "Enter" && inp.value.trim()) pick(inp.value); });
+  inp.addEventListener("blur", () => Suggest.hide());
+}
+function anaDraw(sym, info, hit) {
+  const box = $("analysis"), D = hit.bars, thai = sym.startsWith("SET:"), find = $("ana-find");
+  if (find && (document.activeElement === find || find.value)) return;   // กำลังพิมพ์ค้นหาอยู่ ไม่วาดทับ
+  if (D.length < 30) { anaDrop(); box.innerHTML = anaHead(sym, null) + '<div class="ana-wait">ข้อมูลย้อนหลังมีแค่ ' + D.length + " วัน น้อยเกินไปที่จะวิเคราะห์ (ต้องมีอย่างน้อย 30 วัน)</div>"; anaBind(sym); return; }
+  const bk = new Date(Date.now() + 25200000), live = thai && dayKey(D[D.length - 1].time) === Math.floor(bk / 86400000) && bk.getUTCHours() * 60 + bk.getUTCMinutes() < 1020;
+  const x = analyse(D, hit.mk, live), pr = precisionFor(info, x.c), f = v => fmt(v, pr), cls = v => v > 0 ? "up" : v < 0 ? "down" : "";
+  const cur = hit.meta.cur === "THB" ? " บาท" : hit.meta.cur ? " " + esc(hit.meta.cur) : "", P = v => v == null ? "–" : '<span class="' + cls(v) + '">' + pct(v) + "</span>";
+  const top = box.scrollTop; anaDrop();
+  const up = x.sig.filter(s => s.v > 0).length, dn = x.sig.filter(s => s.v < 0).length, mid = x.sig.length - up - dn;
+  const card = (t, h, c) => '<section class="ana-card ' + (c || "") + '"><h3>' + t + "</h3>" + h + "</section>";
+  const row = (k, v) => "<tr><td>" + k + "</td><td>" + v + "</td></tr>";
+  let sg = '<div class="ana-tally"><b class="up">▲ ด้านบวก ' + up + '</b><b class="down">▼ ด้านลบ ' + dn + "</b><b>● กลาง " + mid + '</b></div><ul class="ana-sig">';
+  x.sig.forEach(s => { sg += '<li><i class="' + cls(s.v) + '">' + (s.v > 0 ? "▲" : s.v < 0 ? "▼" : "●") + "</i><span>" + s.g + "</span>" + s.t + "</li>"; }); sg += "</ul>";
+  const lvl = [...x.lv.res.slice().reverse().map((l, i, a) => ["แนวต้าน " + (a.length - i), l]), null, ...x.lv.sup.map((l, i) => ["แนวรับ " + (i + 1), l])];
+  let lh = "<table><tr><th>ระดับ</th><th>ราคา</th><th>ห่าง</th><th>เคยกลับตัว</th></tr>";
+  lvl.forEach(l => { lh += l ? "<tr><td>" + l[0] + "</td><td>" + f(l[1].p) + "</td><td>" + P((l[1].p / x.c - 1) * 100) + "</td><td>" + l[1].n + " ครั้ง</td></tr>" : '<tr class="now"><td>ราคาล่าสุด</td><td>' + f(x.c) + "</td><td></td><td></td></tr>"; });
+  lh += "</table><table>" + [["EMA20", x.e20], ["EMA50", x.e50], ["EMA200", x.e200], ["สูงสุด 1 ปี", x.hi1y], ["ต่ำสุด 1 ปี", x.lo1y]].filter(e => e[1] != null).map(e => "<tr><td>" + e[0] + "</td><td>" + f(e[1]) + "</td><td>" + P((e[1] / x.c - 1) * 100) + "</td></tr>").join("") + "</table>";
+  const hasM = x.rets.some(r => r.m != null);
+  const rh = "<table><tr><th>ช่วง</th><th>ตัวนี้</th>" + (hasM ? "<th>ดัชนี SET</th><th>ต่าง</th>" : "") + "</tr>" + x.rets.map(r => "<tr><td>" + r.t + "</td><td>" + P(r.r) + "</td>" + (hasM ? "<td>" + P(r.m) + "</td><td>" + (r.r != null && r.m != null ? P(r.r - r.m) : "–") + "</td>" : "") + "</tr>").join("") + "</table>";
+  const kh = "<table>" + (x.a != null ? row("แกว่งเฉลี่ยต่อวัน (ATR 14)", f(x.a) + " (" + (x.a / x.c * 100).toFixed(1) + "%)") : "") + row("ความผันผวนต่อปี (จาก 20 วัน)", x.vol.toFixed(0) + "%") + row("ลงลึกสุดจากยอดในรอบ 1 ปี", P(x.dd)) +
+    (x.val > 0 ? row("มูลค่าซื้อขายเฉลี่ยต่อวัน", fmtVol(x.val) + cur) : "") + "</table>" + (thai && x.val > 0 && x.val < SCAN_MIN_VALUE ? '<p class="note">ซื้อขายเบาบาง (ต่ำกว่า 5 ล้านบาทต่อวัน) สัญญาณเชื่อถือได้น้อยลง และอาจซื้อขายยาก</p>' : "");
+  const H = x.hist, hr = (t, s, b) => "<tr" + (b ? ' class="now"' : "") + "><td>" + t + "</td><td>" + s.n + "</td><td>" + (s.n ? P(s.med) : "–") + "</td><td>" + (s.n ? s.up.toFixed(0) + "%" : "–") + "</td></tr>";
+  const hh = "<table><tr><th>หลังเกิดสัญญาณ</th><th>ครั้ง</th><th>ค่ากลาง 10 วัน</th><th>ปิดบวก</th></tr>" + H.rows.map(r => hr(r.name, r)).join("") + (H.base.n ? hr("ทุกวัน (ไว้เทียบ)", H.base, true) : "") + '</table><p class="note">จากข้อมูล ' + D.length + " วันของตัวนี้เอง ยังไม่หักค่าธรรมเนียม จำนวนครั้งน้อยถือเป็นข้อสรุปไม่ได้</p>";
+  const inG = SCAN_DEFS.flatMap(([, items]) => items).filter(([k]) => (scanLists[k] || []).includes(sym));
+  const gh = inG.length ? inG.map(([k, name]) => '<button type="button" class="ana-grp" data-k="' + k + '">' + name + "<small>" + esc((scanTags[k] || {})[sym]) + "</small></button>").join("") : '<p class="note">' + (scan.at ? "รอบคัดล่าสุดไม่ติดกลุ่มไหน" : "ยังไม่มีผลคัดกรอง") + "</p>";
+  let ph = ""; const sub = AUTO.flatMap(g => g.subs.map(s => ({ g, s }))).find(o => o.s.symbols.includes(sym));
+  if (sub) {
+    const rows = sub.s.symbols.map(s => ({ s, m: scan.m[resolve(s).code] })).filter(o => o.m && o.m[1] > 0).sort((a, b) => b.m[5] * b.m[0] - a.m[5] * a.m[0]);
+    const show = rows.slice(0, 12); const me = rows.find(o => o.s === sym); if (me && !show.includes(me)) show.push(me);
+    if (show.length) ph = card("หุ้นในหมวดเดียวกัน · " + esc(sub.s.name), "<table><tr><th>ชื่อ</th><th>วันนี้</th><th>RSI</th><th>ปริมาณ</th></tr>" + show.map(o => "<tr" + (o.s === sym ? ' class="now"' : "") + '><td><a href="' + anaHref(o.s) + '">' + esc(o.s.slice(4)) + "</a></td><td>" + P((o.m[0] / o.m[1] - 1) * 100) + "</td><td>" + (o.m[12] == null ? "–" : o.m[12].toFixed(0)) + "</td><td>" + (o.m[6] > 0 ? (o.m[5] / o.m[6]).toFixed(1) + " เท่า" : "–") + "</td></tr>").join("") + '</table><p class="note">เรียงตามมูลค่าซื้อขาย ตัวเลขจากการคัดรอบล่าสุด</p>');
+  }
+  box.innerHTML = anaHead(sym, { name: hit.meta.name, price: f(x.c) + cur, chg: x.chg }) + '<div class="ana-body"><div class="ana-main"><section class="ana-card"><h3>กราฟรายวัน <span class="ana-key"><i style="color:' + IND_COLOR.ema20 + '">EMA20</i> <i style="color:' + IND_COLOR.ema50 + '">EMA50</i> <i style="color:' + IND_COLOR.ema200 + '">EMA200</i> · เส้นประ = แนวรับ/แนวต้าน · ล่าง = RSI</span><span class="ana-range"></span></h3><div id="ana-chart"></div></section><div class="ana-two">' +
+    card("แนวรับ / แนวต้าน", lh) + card("ผลตอบแทน" + (hasM ? "เทียบตลาด" : ""), rh) + card("ความเสี่ยงและสภาพคล่อง", kh) + card("สถิติย้อนหลังของตัวนี้", hh) + "</div></div><div class=\"ana-side\">" +
+    card("สรุปสัญญาณ", sg) + (thai ? card("ติดกลุ่มคัดกรอง", gh) : "") + ph + '</div></div><p class="note ana-foot">ข้อมูลถึง ' + dmy(D[D.length - 1].time) + " · " + (info.src === "binance" ? "Binance" : hit.meta.src === "settrade" ? "Settrade" : "Yahoo Finance" + (thai ? " ช้ากว่าตลาดจริงราว 15 นาที" : "")) + " · ทุกอย่างในหน้านี้คิดจากสูตรกับราคาและปริมาณ ไม่ใช้ AI ไม่มีงบการเงินหรือข่าว และไม่ใช่คำแนะนำซื้อขาย</p>";
+  anaBind(sym);
+  box.querySelectorAll(".ana-grp").forEach(b => b.addEventListener("click", () => selectView({ t: "scan", k: b.dataset.k })));
+  anaPlot(D, x, pr); box.scrollTop = top;
+}
+function anaPlot(D, x, pr) {
+  const upC = css("--up"), dnC = css("--down"), quiet = { priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false };
+  const ch = anaChart = LC.createChart($("ana-chart"), { autoSize: true, layout: { background: { type: "solid", color: css("--panel") }, textColor: css("--muted"), fontSize: 11, attributionLogo: false, panes: { separatorColor: css("--line"), separatorHoverColor: css("--line") } },
+    grid: { vertLines: { color: css("--grid") }, horzLines: { color: css("--grid") } }, rightPriceScale: { borderColor: css("--line") }, timeScale: { borderColor: css("--line"), rightOffset: 4 }, crosshair: { mode: 0 }, handleScroll: { mouseWheel: false }, handleScale: { mouseWheel: false }, localization: { locale: "th-TH-u-ca-gregory" } });
+  const main = ch.addSeries(LC.CandlestickSeries, { upColor: upC, downColor: dnC, borderVisible: false, wickUpColor: upC, wickDownColor: dnC, priceFormat: { type: "price", precision: pr, minMove: 1 / 10 ** pr } });
+  main.setData(D); main.priceScale().applyOptions({ scaleMargins: { top: 0.06, bottom: 0.2 } });
+  const v = ch.addSeries(LC.HistogramSeries, { priceFormat: { type: "volume" }, priceScaleId: "", ...quiet }); v.priceScale().applyOptions({ scaleMargins: { top: 0.84, bottom: 0 } });
+  v.setData(D.map(b => ({ time: b.time, value: b.volume, color: (b.close >= b.open ? upC : dnC) + "66" })));
+  for (const [k, a] of [["ema20", x.E20], ["ema50", x.E50], ["ema200", x.E200]]) ch.addSeries(LC.LineSeries, { color: IND_COLOR[k], lineWidth: 1, ...quiet }).setData(toLine(D, a));
+  for (const [a, col, t] of [[x.lv.res, dnC, "ต้าน "], [x.lv.sup, upC, "รับ "]]) a.slice(0, 2).forEach((l, i) => main.createPriceLine({ price: l.p, color: col, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: t + (i + 1) }));
+  const rs = ch.addSeries(LC.LineSeries, { color: IND_COLOR.rsi, lineWidth: 1, priceLineVisible: false, priceFormat: { type: "price", precision: 1, minMove: 0.1 } }, 1);
+  rs.setData(toLine(D, x.R)); for (const lv of [70, 30]) rs.createPriceLine({ price: lv, color: css("--muted"), lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
+  ch.panes().forEach((p, k) => p.setStretchFactor(k ? 1 : 3.6));
+  const host = document.querySelector(".ana-range"), setR = k => { anaRange = k; ch.timeScale().setVisibleLogicalRange({ from: Math.max(-1, D.length - k), to: D.length + 3 }); [...host.children].forEach(b => b.setAttribute("aria-pressed", +b.dataset.n === k)); };
+  [["3 เดือน", 62], ["6 เดือน", 125], ["1 ปี", 250], ["2 ปี", 500]].forEach(([t, k]) => { const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.dataset.n = k; b.addEventListener("click", () => setR(k)); host.append(b); });
+  setR(anaRange);
+}
+setInterval(() => { if (anaSym && !document.hidden) { anaSeq++; anaOpen(anaSym); } }, 120000);
+document.addEventListener("keydown", e => { if (e.key === "Escape" && anaSym && !e.defaultPrevented && !document.querySelector("dialog[open]") && document.activeElement.tagName !== "INPUT") anaClose(); });
+
 /* ---------- หน้าจอ ---------- */
 function render() {
   document.documentElement.dataset.theme = state.theme;
@@ -1258,6 +1481,7 @@ function fitLayout(count) {
   state.cols = c; state.rows = r;
 }
 function selectView(view) {
+  if (anaSym) { history.pushState(null, "", location.pathname + location.search); anaRoute(); }
   if (state.view.t === "board") state.board = [state.cols, state.rows];
   state.view = view; page = 0; scanLiveAt = Date.now() - 90000;   // เข้ากลุ่มคัดกรองแล้วราว 1 นาทีจึงจัดอันดับใหม่ครั้งแรก
   if (view.t === "fav") { if (Array.isArray(state.favLayout)) [state.cols, state.rows] = state.favLayout; }   // รายการโปรดใช้การจัดจอที่ผู้ใช้เลือกเอง
@@ -1272,7 +1496,7 @@ function sideItem(label, count, pressed, onClick) {
   b.append(a, n); b.addEventListener("click", onClick); return b;
 }
 function renderSide() {
-  const side = $("side"), v = state.view;
+  const side = $("side"), v = anaSym ? {} : state.view;
   const open = new Set([...side.querySelectorAll("details[open]")].map(d => d.dataset.g));
   side.hidden = !state.side; side.innerHTML = "";
   favLists().forEach((f, fi) => {
@@ -1283,6 +1507,7 @@ function renderSide() {
     side.append(row);
   });
   side.append(sideItem("กระดานของฉัน", v.t === "board" || !Array.isArray(state.board) ? state.cols * state.rows : state.board[0] * state.board[1], v.t === "board", () => selectView({ t: "board" })));
+  side.append(sideItem("วิเคราะห์รายตัว", "", !!anaSym, () => { location.hash = anaHref(anaSym || anaLast || curList[0] || "SET:SET"); }));
   const label = text => { const h = document.createElement("div"); h.className = "side-label"; h.textContent = text; side.append(h); };
   label("คัดกรองอัตโนมัติ · หุ้นไทย");
   const bar = document.createElement("div"); bar.className = "scan-bar";
@@ -1347,7 +1572,7 @@ function textToGroups(text) {
   }
   return out.filter(g => g.subs.length);
 }
-function restyle() { cells.forEach(buildChart); syncButtons(); }   // เปลี่ยนอินดิเคเตอร์/ธีมโดยไม่โหลดข้อมูลใหม่
+function restyle() { cells.forEach(buildChart); if (anaSym) { anaSeq++; anaOpen(anaSym); } syncButtons(); }   // เปลี่ยนอินดิเคเตอร์/ธีมโดยไม่โหลดข้อมูลใหม่
 function syncButtons() {
   document.querySelectorAll("#layouts button").forEach(b => b.setAttribute("aria-pressed", b.dataset.c == state.cols && b.dataset.r == state.rows));
   document.querySelectorAll("#intervals button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === state.interval));
@@ -1491,6 +1716,7 @@ if (CONFIG.api && !authKey()) {
 syncPull();
 document.addEventListener("visibilitychange", () => { if (!document.hidden && syncOn) syncPull(); });
 render(); renderSide();
+if (anaFromHash()) anaRoute();
 </script>
 </body>
 </html>
