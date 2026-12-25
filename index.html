@@ -64,6 +64,24 @@
   button:disabled { opacity: .4; cursor: default; }
   #side .side-foot { margin-top: auto; padding-top: 8px; }
   #side .side-foot button { width: 100%; }
+  #rail { flex: none; width: 38px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 0; overflow-y: auto; scrollbar-width: none; background: var(--panel); border-right: 1px solid var(--line); } #rail[hidden] { display: none; }
+  #rail button { flex: none; width: 30px; height: 30px; padding: 0; display: grid; place-items: center; border-color: transparent; background: transparent; color: var(--muted); } #rail button:hover { color: var(--text); border-color: var(--line); }
+  #rail button[aria-pressed="true"] { background: var(--accent); color: #111; } #rail hr { width: 22px; border: 0; border-top: 1px solid var(--line); margin: 3px 0; }
+  body.drawing .chart, body.drawing .chart * { cursor: crosshair !important; } body.drawing .chart { touch-action: none; }
+  .nav { position: absolute; left: 50%; bottom: 32px; transform: translateX(-50%); z-index: 4; display: flex; gap: 3px; opacity: 0; pointer-events: none; transition: opacity .12s; }
+  .chart:hover > .nav, .nav:focus-within { opacity: 1; pointer-events: auto; } body.drawing .nav { display: none; } .detail:not([hidden]) ~ .nav { display: none; }
+  .nav button { width: 24px; height: 24px; padding: 0; font-size: 14px; line-height: 1; background: color-mix(in srgb, var(--panel) 88%, transparent); }
+  @media (hover: none) { .nav { display: none; } #ana-chart > .nav { display: flex; opacity: .85; pointer-events: auto; } #ana-chart > .nav button { width: 32px; height: 32px; } }
+  #drawbar { position: fixed; z-index: 55; display: flex; align-items: center; gap: 4px; padding: 4px 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 20px #0005; } #drawbar[hidden] { display: none; }
+  #drawbar button { height: 26px; padding: 0 7px; font-size: 12px; } #drawbar .dot { width: 18px; height: 18px; padding: 0; border-radius: 50%; border: 2px solid transparent; } #drawbar .dot.on { border-color: var(--text); } #drawbar input { width: 150px; height: 26px; }
+  #ctxmenu { position: fixed; z-index: 60; min-width: 190px; display: grid; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 8px 24px #0006; } #ctxmenu[hidden] { display: none; }
+  #ctxmenu button { text-align: left; border-color: transparent; background: transparent; font-size: 13px; } #ctxmenu button:hover { background: color-mix(in srgb, var(--line) 60%, transparent); }
+  #toast { position: fixed; z-index: 70; left: 50%; bottom: 40px; transform: translateX(-50%); padding: 8px 14px; border-radius: 6px; background: var(--text); color: var(--bg); font-size: 13px; } #toast[hidden] { display: none; }
+  #inds-body { max-height: 62vh; overflow: auto; } #inds-body h3 { margin: 12px 0 4px; font-size: 13px; color: var(--accent); }
+  .ind-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 4px 0; border-top: 1px solid var(--line); font-size: 13px; } .ind-row > label:first-child { flex: 1 1 220px; } .ind-row label + label { color: var(--muted); font-size: 12px; } .ind-row input[type=number] { width: 64px; padding: 2px 4px; }
+  .ana-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 8px; } .ana-bar button, .ana-bar select, .ana-bar input { height: 28px; padding: 0 8px; font-size: 12px; } .ana-bar i { width: 1px; height: 18px; background: var(--line); margin: 0 4px; } #ana-cmp { width: 130px; } .ana-bar .chip b { font-weight: 600; }
+  #ana-replay { display: flex; align-items: center; gap: 4px; flex: 1 1 260px; } #ana-replay[hidden] { display: none; } #ana-replay input { flex: 1; min-width: 80px; padding: 0; }
+  body.big header, body.big #side, body.big .ana-head, body.big .ana-side, body.big #ana-low, body.big #ana-note { display: none; } body.big .ana-body { display: block; } body.big #analysis { padding: 0; } body.big .ana-main > .ana-card { height: 100vh; height: 100dvh; display: flex; flex-direction: column; border: 0; border-radius: 0; padding: 6px 8px; } body.big #ana-chart { flex: 1; height: auto; min-height: 0; }
   .stage { flex: 1; min-width: 0; min-height: 0; display: flex; position: relative; }
   body.ana header .group:not(.info):not(.tools), body.ana #btn-detail, body.ana #btn-symbols { display: none; }
   .ana-link { position: absolute; right: 0; bottom: 0; z-index: 3; height: 24px; padding: 0 5px; display: flex; align-items: center; font-size: 11px; color: var(--accent); background: var(--panel); text-decoration: none; }
@@ -80,7 +98,7 @@
   .ana-card { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 12px; min-width: 0; font-size: 13px; }
   .ana-card h3 { margin: 0 0 8px; font-size: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; } .ana-key { font-weight: 400; font-size: 12px; color: var(--muted); } .ana-key i { font-style: normal; }
   .ana-range { margin-left: auto; display: flex; gap: 4px; } .ana-range button { font-size: 12px; padding: 2px 8px; }
-  #ana-chart { height: clamp(320px, 56vh, 760px); }
+  #ana-chart { height: clamp(360px, 62vh, 900px); } #ana-chart .msg[hidden] { display: none; }
   .ana-card table { width: 100%; border-collapse: collapse; } .ana-card table + table { margin-top: 8px; border-top: 1px solid var(--line); }
   .ana-card td, .ana-card th { padding: 4px 6px; text-align: right; } .ana-card th { color: var(--muted); font-weight: 400; font-size: 12px; } .ana-card td:first-child, .ana-card th:first-child { text-align: left; padding-left: 0; }
   .ana-card td:not(:first-child) { font-family: var(--mono); font-variant-numeric: tabular-nums; } .ana-card tr.now td { background: color-mix(in srgb, var(--accent) 14%, transparent); font-weight: 600; } .ana-card a { color: var(--accent); }
@@ -191,7 +209,7 @@
   <div class="group" id="indicators" role="group" aria-label="อินดิเคเตอร์"><span class="label">อินดิเคเตอร์</span></div>
   <div class="group">
     <label for="style">รูปแบบ</label>
-    <select id="style"><option value="candle">แท่งเทียน</option><option value="line">เส้น</option><option value="area">พื้นที่</option></select>
+    <select id="style"></select>
   </div>
   <div class="group" id="pager" hidden>
     <button id="page-prev" type="button" title="หน้าก่อน (PageUp)">◀</button>
@@ -199,6 +217,7 @@
     <button id="page-next" type="button" title="หน้าถัดไป (PageDown)">▶</button>
   </div>
   <div class="group tools">
+  <button id="btn-rail" type="button" title="แสดง/ซ่อนแถบเครื่องมือวาด">✎ วาด</button>
   <button id="btn-detail" type="button" title="สลับทุกช่องในหน้านี้ระหว่างกราฟกับรายละเอียด">รายละเอียด</button>
   <button id="btn-symbols" type="button">แก้กระดานของฉัน</button>
   <button id="btn-settings" type="button">⚙ ตั้งค่า</button>
@@ -209,6 +228,7 @@
 
 <div class="main">
   <aside id="side" aria-label="กลุ่มหุ้น"></aside>
+  <div id="rail" role="toolbar" aria-label="เครื่องมือวาด"></div>
   <div class="stage"><main id="grid"></main><article id="analysis" aria-label="วิเคราะห์หุ้นรายตัว" hidden></article></div>
 </div>
 
@@ -223,6 +243,14 @@
   </div>
 </dialog>
 
+<div id="drawbar" role="toolbar" aria-label="แก้ภาพวาด" hidden></div>
+<div id="ctxmenu" role="menu" hidden></div>
+<div id="toast" role="status" hidden></div>
+<dialog id="dlg-inds">
+  <h2 id="inds-title"></h2>
+  <div id="inds-body"></div>
+  <div class="dlg-actions"><button type="button" data-close class="primary">ปิด</button></div>
+</dialog>
 <dialog id="dlg-scan">
   <h2 id="scan-title"></h2>
   <div id="scan-body" style="max-height:60vh;overflow:auto"></div>
@@ -272,6 +300,7 @@
 </dialog>
 
 <script src="lightweight-charts.js"></script>
+<script src="chart.js?v=1"></script>
 <script src="config.js?v=3"></script>
 <script>
 "use strict";
@@ -712,9 +741,9 @@ function setDetail(cell, on, quiet) {
   if (!quiet) { state.details = [...detailOpen]; save(); }
   if (on) drawDetail(cell);
 }
-async function fetchBars(info, iv) {
+async function fetchBars(info, iv, max = 500) {
   if (info.src === "binance") {
-    const r = await fetch(BINANCE_REST + "/klines?symbol=" + info.code + "&interval=" + iv + "&limit=500");
+    const r = await fetch(BINANCE_REST + "/klines?symbol=" + info.code + "&interval=" + iv + "&limit=" + max);
     if (!r.ok) throw new Error("HTTP " + r.status);
     return { meta: { cur: "USDT" }, bars: (await r.json()).map(k => ({ time: k[0] / 1000 + TZ_SHIFT, open: +k[1], high: +k[2], low: +k[3], close: +k[4], volume: +k[5] })) };
   }
@@ -824,78 +853,6 @@ function makeEmptyCell(i) {
 }
 function showMsg(cell, html) { cell.msg.hidden = !html; cell.msg.innerHTML = html || ""; }
 
-function buildChart(cell) {
-  if (cell.chart) { cell.chart.remove(); cell.chart = null; }
-  const intraday = !["1d","1w","1M"].includes(state.interval);
-  const up = css("--up"), down = css("--down");
-  const chart = LC.createChart(cell.box, {
-    autoSize: true,
-    layout: { background: { type: "solid", color: css("--panel") }, textColor: css("--muted"), fontSize: 11,
-              attributionLogo: false, panes: { separatorColor: css("--line"), separatorHoverColor: css("--line") } },
-    grid: { vertLines: { color: css("--grid") }, horzLines: { color: css("--grid") } },
-    rightPriceScale: { borderColor: css("--line") },
-    timeScale: { borderColor: css("--line"), timeVisible: intraday, secondsVisible: false, rightOffset: 4 },
-    crosshair: { mode: 0 },
-    localization: { locale: "th-TH-u-ca-gregory" }
-  });
-  const quiet = { priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false };
-  const s = {};
-  if (state.style === "candle") s.main = chart.addSeries(LC.CandlestickSeries, { upColor: up, downColor: down, borderVisible: false, wickUpColor: up, wickDownColor: down });
-  else if (state.style === "line") s.main = chart.addSeries(LC.LineSeries, { color: css("--accent"), lineWidth: 2 });
-  else s.main = chart.addSeries(LC.AreaSeries, { lineColor: css("--accent"), lineWidth: 2,
-        topColor: css("--accent") + "55", bottomColor: css("--accent") + "05" });
-  if (state.ind.vol) {
-    s.vol = chart.addSeries(LC.HistogramSeries, { priceFormat: { type: "volume" }, priceScaleId: "", ...quiet });
-    s.vol.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
-    s.main.priceScale().applyOptions({ scaleMargins: { top: 0.08, bottom: 0.2 } });
-  }
-  for (const k of ["ema20","ema50","ema200"]) if (state.ind[k]) s[k] = chart.addSeries(LC.LineSeries, { color: IND_COLOR[k], lineWidth: 1, ...quiet });
-  if (state.ind.bb) for (const k of ["bbUp","bbLo"]) s[k] = chart.addSeries(LC.LineSeries, { color: IND_COLOR.bb, lineWidth: 1, lineStyle: 2, ...quiet });
-  let pane = 1;
-  if (state.ind.rsi) {
-    s.rsi = chart.addSeries(LC.LineSeries, { color: IND_COLOR.rsi, lineWidth: 1, priceLineVisible: false,
-      priceFormat: { type: "price", precision: 1, minMove: 0.1 } }, pane);
-    for (const lv of [70, 30]) s.rsi.createPriceLine({ price: lv, color: css("--muted"), lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
-    pane++;
-  }
-  if (state.ind.macd) {
-    s.macdHist = chart.addSeries(LC.HistogramSeries, { ...quiet }, pane);
-    s.macd = chart.addSeries(LC.LineSeries, { color: IND_COLOR.macd, lineWidth: 1, ...quiet }, pane);
-    s.macdSig = chart.addSeries(LC.LineSeries, { color: IND_COLOR.signal, lineWidth: 1, ...quiet }, pane);
-  }
-  const panes = chart.panes();
-  panes.forEach((p, k) => p.setStretchFactor(k === 0 ? 3.2 : 1));
-  chart.subscribeCrosshairMove(param => drawLegend(cell, param && param.time != null ? param.time : null));
-  cell.chart = chart; cell.s = s; cell.fitted = false;
-  if (cell.bars.length) paint(cell);
-}
-
-function paint(cell) {
-  const { bars, s, info } = cell; if (!cell.chart || !bars.length) return;
-  const up = css("--up"), down = css("--down");
-  const closes = bars.map(b => b.close);
-  const prec = precisionFor(info, closes[closes.length - 1]);
-  cell.prec = prec;
-  s.main.applyOptions({ priceFormat: { type: "price", precision: prec, minMove: 1 / 10 ** prec } });
-  s.main.setData(state.style === "candle" ? bars : bars.map(b => ({ time: b.time, value: b.close })));
-  if (s.vol) s.vol.setData(bars.map(b => ({ time: b.time, value: b.volume, color: (b.close >= b.open ? up : down) + "66" })));
-  const calc = cell.calc = {};
-  for (const [k, n] of [["ema20", 20], ["ema50", 50], ["ema200", 200]]) if (s[k]) { calc[k] = ema(closes, n); s[k].setData(toLine(bars, calc[k])); }
-  if (s.bbUp) { const b = bollinger(closes); calc.bbUp = b.up; calc.bbLo = b.lo; s.bbUp.setData(toLine(bars, b.up)); s.bbLo.setData(toLine(bars, b.lo)); }
-  if (s.rsi) { calc.rsi = rsi(closes); s.rsi.setData(toLine(bars, calc.rsi)); }
-  if (s.macd) {
-    const m = macd(closes); calc.macd = m.line; calc.macdSig = m.sig;
-    s.macd.setData(toLine(bars, m.line)); s.macdSig.setData(toLine(bars, m.sig));
-    s.macdHist.setData(toLine(bars, m.hist).map(p => ({ ...p, color: (p.value >= 0 ? up : down) + "88" })));
-  }
-  if (!cell.fitted) {
-    const visible = Math.max(40, Math.min(160, Math.round(cell.box.clientWidth / 7)));
-    cell.chart.timeScale().setVisibleLogicalRange({ from: bars.length - visible, to: bars.length + 3 });
-    cell.fitted = true;
-  }
-  drawHead(cell); drawLegend(cell, null);
-}
-
 function drawHead(cell) {
   const { bars, meta } = cell; if (!bars.length) return;
   const last = bars[bars.length - 1].close;
@@ -911,25 +868,6 @@ function drawHead(cell) {
     cell.chgEl.textContent = (pct >= 0 ? "+" : "") + pct.toFixed(2) + "%";
     cell.chgEl.className = "chg " + (pct >= 0 ? "up" : "down");
   } else { cell.chgEl.textContent = ""; cell.chgEl.className = "chg"; }
-}
-
-function drawLegend(cell, time) {
-  const { bars, calc } = cell; if (!bars.length) { cell.legend.textContent = ""; return; }
-  let i = bars.length - 1;
-  if (time != null) { // ค้นแบบทวิภาค
-    let lo = 0, hi = bars.length - 1;
-    while (lo < hi) { const mid = (lo + hi) >> 1; if (bars[mid].time < time) lo = mid + 1; else hi = mid; }
-    i = lo;
-  }
-  const b = bars[i], d = cell.prec;
-  const col = b.close >= b.open ? css("--up") : css("--down");
-  const part = (label, val, color) => '<span>' + label + ' <b' + (color ? ' style="color:' + color + '"' : "") + '>' + val + '</b></span>';
-  let h = part("O", fmt(b.open, d), col) + part("H", fmt(b.high, d), col) + part("L", fmt(b.low, d), col) + part("C", fmt(b.close, d), col);
-  if (state.ind.vol) h += part("Vol", fmtVol(b.volume));
-  for (const [k, label] of [["ema20","EMA20"],["ema50","EMA50"],["ema200","EMA200"]]) if (calc[k] && calc[k][i] != null) h += part(label, fmt(calc[k][i], d), IND_COLOR[k]);
-  if (calc.rsi && calc.rsi[i] != null) h += part("RSI", calc.rsi[i].toFixed(1), IND_COLOR.rsi);
-  if (calc.macd && calc.macd[i] != null) h += part("MACD", calc.macd[i].toFixed(d), IND_COLOR.macd);
-  cell.legend.innerHTML = h;
 }
 
 /* ---------- โหลดข้อมูล ---------- */
@@ -1001,15 +939,19 @@ function to4h(bars) {
 }
 
 // แหล่งข้อมูลให้แท่งรายวันมาน้อยผิดปกติ: สร้างแท่งรายวันจากแท่ง 1 ชั่วโมงแทน (ย้อนหลังได้ราว 6 เดือน)
+function groupBars(h, iv) {
+  const out = []; let cur = null, day = -1;
+  const key = t => { const n = Math.floor(t / 86400); if (iv === "1d") return n; if (iv === "1w") return Math.floor((n + 3) / 7); const x = new Date(t * 1000); return x.getUTCFullYear() * 12 + x.getUTCMonth(); };
+  for (const b of h) {
+    const d = key(b.time);
+    if (d !== day) { cur = { ...b, time: Math.floor(b.time / 86400) * 86400 }; out.push(cur); day = d; }
+    else { cur.high = Math.max(cur.high, b.high); cur.low = Math.min(cur.low, b.low); cur.close = b.close; cur.volume += b.volume; }
+  }
+  return { out, key, day };
+}
 async function fillDaily(c, seq) {
   try {
-    const iv = state.interval, sym = curList[c.idx], h = (await fetchBars(c.info, "1h")).bars, out = []; let cur = null, day = -1;
-    const key = t => { const n = Math.floor(t / 86400); if (iv === "1d") return n; if (iv === "1w") return Math.floor((n + 3) / 7); const x = new Date(t * 1000); return x.getUTCFullYear() * 12 + x.getUTCMonth(); };
-    for (const b of h) {
-      const d = key(b.time);
-      if (d !== day) { cur = { ...b, time: Math.floor(b.time / 86400) * 86400 }; out.push(cur); day = d; }
-      else { cur.high = Math.max(cur.high, b.high); cur.low = Math.min(cur.low, b.low); cur.close = b.close; cur.volume += b.volume; }
-    }
+    const iv = state.interval, sym = curList[c.idx], h = (await fetchBars(c.info, "1h")).bars, { out, key, day } = groupBars(h, iv);
     if (seq !== loadSeq || curList[c.idx] !== sym || state.interval !== iv || out.length <= c.bars.length) return;
     const last = c.bars[c.bars.length - 1];
     if (iv === "1d" && last && key(last.time) === day) out[out.length - 1] = { ...last, time: out[out.length - 1].time };
@@ -1252,7 +1194,7 @@ function scanDialog(kind) {
 // เปิดด้วยลิงก์ #a=SET:PTT จึงกดย้อนกลับ เปิดแท็บใหม่ หรือบุ๊กมาร์กได้
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 const anaHref = sym => "#a=" + encodeURIComponent(sym);
-let anaSym = "", anaLast = "", anaChart = null, anaSeq = 0, anaRange = 125;
+let anaSym = "", anaLast = "", anaCell = null, anaSeq = 0, anaPlay = null;
 const anaCache = new Map();
 let anaBench = { at: 0, bars: null };
 function anaFromHash() {
@@ -1264,11 +1206,14 @@ function anaRoute() {
   const sym = anaFromHash(), was = anaSym;
   anaSym = sym; anaSeq++;
   document.body.classList.toggle("ana", !!sym); $("analysis").hidden = !sym;
-  if (sym) { anaLast = sym; if (sym !== was) { anaDrop(); $("analysis").scrollTop = 0; } anaOpen(sym); }
+  if (sym) { anaLast = sym; if (sym !== was || !anaCell) { anaDrop(); $("analysis").scrollTop = 0; anaOpen(sym); } }
   else { anaDrop(); $("analysis").innerHTML = ""; if (was) loadAll(); }
   renderSide();
 }
-function anaDrop() { if (anaChart) { anaChart.remove(); anaChart = null; } }
+function anaDrop() {
+  clearInterval(anaPlay); anaPlay = null; document.body.classList.remove("big");
+  if (anaCell) { chartForget(); const c = anaCell; anaCell = null; if (hot === c) hot = null; if (c.chart) c.chart.remove(); }
+}
 window.addEventListener("hashchange", anaRoute);
 window.addEventListener("popstate", () => { if (anaFromHash() !== anaSym) anaRoute(); });
 
@@ -1286,7 +1231,7 @@ function byDay(bars, merge) {
 async function anaDaily(info) {
   const d = await fetchBars(info, "1d"); let bars = byDay(d.bars);
   if (bars.length < 5) { const h = byDay((await fetchBars(info, "1h")).bars, true); if (h.length > bars.length) bars = h; }
-  return { meta: d.meta, bars };
+  return { meta: d.meta, bars, raw: d.bars.length < 5 ? bars : d.bars };
 }
 async function anaMarket() {   // ดัชนี SET รายวัน (ย้อนหลังราว 6 เดือน) ใช้เทียบว่าหุ้นแข็งหรืออ่อนกว่าตลาด
   if (!anaBench.bars || Date.now() - anaBench.at > 900000) anaBench = { at: Date.now(), bars: byDay((await fetchBars(resolve("SET:SET"), "1h")).bars, true) };
@@ -1356,27 +1301,92 @@ function analyse(D, mk, live) {
     rets: [["1 สัปดาห์", 5], ["1 เดือน", 20], ["3 เดือน", 60], ["6 เดือน", 120], ["1 ปี", 250]].map(([t, k]) => ({ t, r: ret(k), m: mret(k) })),
     lv: anaLevels(D, c, Math.max(a ? a * 0.6 : 0, c * 0.01)), hist: anaHistory(D, R, E20, E50), E20, E50, E200, R, M };
 }
-async function anaOpen(sym) {
-  const box = $("analysis"), seq = anaSeq, info = resolve(sym);
-  let hit = anaCache.get(sym);
-  if (!hit) box.innerHTML = anaHead(sym, null) + '<div class="ana-wait">กำลังโหลดข้อมูล…</div>', anaBind(sym);
-  if (!hit || Date.now() - hit.at > 60000) {
-    const thai = info.src === "yahoo" && /\.BK$/.test(info.code) && info.code !== "^SET.BK";
-    const [d, m] = await Promise.allSettled([anaDaily(info), thai ? anaMarket() : Promise.resolve(null)]);
-    if (d.status === "fulfilled") { hit = { at: Date.now(), ...d.value, mk: m.status === "fulfilled" ? m.value : null }; anaCache.set(sym, hit); }
-    else if (!hit) {
-      if (seq !== anaSeq) return;
-      box.innerHTML = anaHead(sym, null) + '<div class="ana-wait">โหลดข้อมูลไม่ได้: ' + esc(d.reason && d.reason.message) + "</div>"; anaBind(sym); return;
-    }
-  }
-  if (seq === anaSeq) anaDraw(sym, info, hit);
+// กราฟใหญ่กับส่วนวิเคราะห์แยกกัน: รีเฟรชแล้วซูม ภาพวาด และตำแหน่งที่ดูอยู่ไม่หาย
+function anaOpen(sym) {
+  const info = resolve(sym), box = $("analysis");
+  box.innerHTML = anaHead(sym) + '<div class="ana-body"><div class="ana-main"><section class="ana-card"><div class="ana-bar" id="ana-bar"></div><div class="chart" id="ana-chart"><div class="legend"></div><div class="msg">กำลังโหลด…</div></div><div class="ana-bar" id="ana-range" style="margin:8px 0 0"></div></section><div class="ana-two" id="ana-low"></div></div><div class="ana-side" id="ana-right"></div></div><p class="note" id="ana-note"></p>';
+  const el = $("ana-chart");
+  anaCell = { ana: true, sym, info, el, box: el, legend: el.querySelector(".legend"), msg: el.querySelector(".msg"), bars: [], meta: {}, calc: {}, s: {}, chart: null, fitted: false, cmp: [], cmpAt: 0, at: 0, after: anaLevelsDraw };
+  anaBind(sym); anaTools(); buildChart(anaCell); anaLoad(true);
 }
-function anaHead(sym, x) {
-  const at = curList.indexOf(sym), go = (k, t, lab) => at >= 0 && curList[at + k] ? '<a class="ana-btn" href="' + anaHref(curList[at + k]) + '" title="' + esc(curList[at + k]) + '">' + lab + "</a>" : "";
+async function anaBars(info, iv) {
+  if (iv === "1d") return (await anaDaily(info)).raw;
+  let b = (await fetchBars(info, iv, 1000)).bars;
+  if (iv === "4h" && info.src === "yahoo") b = to4h(b);
+  if (!isIntra(iv) && b.length < 5) { const g = groupBars((await fetchBars(info, "1h")).bars, iv).out; if (g.length > b.length) b = g; }
+  return b;
+}
+async function anaLoad(first) {
+  const cell = anaCell, sym = anaSym; if (!cell || cell.busy) return; cell.busy = true;
+  const { info } = cell, iv = anaCfg().interval, ok = () => cell === anaCell, every = Math.max(30, +state.refresh || 60) * 1000;
+  let hit = anaCache.get(sym);
+  const day = (async () => {   // ข้อมูลรายวันสำหรับบทวิเคราะห์
+    if (!hit || Date.now() - hit.at > (iv === "1d" ? every - 2000 : 300000)) {
+      const thai = info.src === "yahoo" && /\.BK$/.test(info.code) && info.code !== "^SET.BK";
+      const [d, m] = await Promise.allSettled([anaDaily(info), thai ? anaMarket() : Promise.resolve(null)]);
+      if (d.status === "rejected") { if (!hit) throw d.reason; } else { hit = { at: Date.now(), ...d.value, mk: m.status === "fulfilled" ? m.value : null }; anaCache.set(sym, hit); }
+    }
+    return hit;
+  })();
+  const put = bars => { if (!ok() || iv !== anaCfg().interval || !bars.length) return; if (cell.replay) cell.replay = Math.min(cell.replay, bars.length); cell.bars = bars; showMsg(cell, ""); paint(cell); anaBarSync(); };
+  const fail = e => { if (ok() && !cell.bars.length) showMsg(cell, "โหลดข้อมูลไม่ได้: " + esc(e && e.message)); };
+  await Promise.all([
+    day.then(h => { if (!ok()) return; if (iv === "1d") put(h.raw); anaFill(sym, info, h); }).catch(e => { if (iv === "1d") fail(e); if (ok() && !$("ana-low").innerHTML) $("ana-right").innerHTML = '<section class="ana-card"><p class="note">ยังวิเคราะห์ไม่ได้: ' + esc(e && e.message) + "</p></section>"; }),
+    iv === "1d" ? null : anaBars(info, iv).then(put).catch(fail),
+    cell.cmp.length && Date.now() - cell.cmpAt > 300000 ? anaCmpLoad(cell, iv) : null]);
+  cell.at = Date.now(); cell.busy = false;
+  if (ok() && iv !== anaCfg().interval) anaLoad();   // เปลี่ยนช่วงเวลาระหว่างที่โหลดอยู่
+}
+async function anaCmpLoad(cell, iv) {
+  cell.cmpAt = Date.now();
+  await Promise.all(cell.cmp.map(async c => { try { c.bars = await anaBars(resolve(c.sym), iv); } catch (e) { toast("ดึงราคา " + c.sym + " ไม่ได้"); cell.cmp = cell.cmp.filter(x => x !== c); } }));
+  if (cell === anaCell && iv === anaCfg().interval) { buildChart(cell); anaTools(); }
+}
+function anaBig(on) { document.body.classList.toggle("big", on); anaBarSync(); }
+function anaTools() {   // แถบเครื่องมือเหนือและใต้กราฟใหญ่
+  const bar = $("ana-bar"), cfg = anaCfg(), c = anaCell; bar.innerHTML = "";
+  const btn = (host, t, title, f, key) => { const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.title = title; if (key) b.dataset.k = key; b.addEventListener("click", f); host.append(b); return b; }, gap = () => bar.append(document.createElement("i"));
+  INTERVALS.forEach(([v, t]) => btn(bar, t, "แท่งละ " + t, () => { if (cfg.interval === v) return; cfg.interval = v; save(); anaReplay(0); chartForget(); c.bars = []; c.cmpAt = 0; c.cmp.forEach(q => { q.bars = []; }); c.fitted = false; showMsg(c, "กำลังโหลด…"); buildChart(c); anaBarSync(); anaLoad(); }, "iv:" + v)); gap();
+  const st = document.createElement("select"); st.setAttribute("aria-label", "รูปแบบกราฟ"); STYLES.forEach(([v, t]) => st.add(new Option(t, v))); st.value = cfg.style; st.addEventListener("change", () => { cfg.style = st.value; save(); buildChart(c); }); bar.append(st);
+  btn(bar, "ƒx อินดิเคเตอร์", "เลือกอินดิเคเตอร์และปรับค่า", () => openInds(c)); gap();
+  const inp = document.createElement("input"); inp.id = "ana-cmp"; inp.placeholder = "+ เทียบกับ…"; inp.setAttribute("aria-label", "เปรียบเทียบกับหุ้นตัวอื่น"); inp.autocomplete = "off"; inp.spellcheck = false;
+  const add = code => { Suggest.hide(); const v = normalize(code); inp.value = ""; if (!v || v === c.sym || c.cmp.some(q => q.sym === v)) return; if (c.cmp.length >= 4) return toast("เทียบได้ครั้งละ 4 ตัว"); c.cmp.push({ sym: v, color: DCOL.slice(3).concat(DCOL)[c.cmp.length], bars: [] }); anaCmpLoad(c, cfg.interval); };
+  inp.addEventListener("input", () => Suggest.show(inp, add, true)); inp.addEventListener("keydown", e => { if (Suggest.onKey(e)) return; if (e.key === "Enter" && inp.value.trim()) add(inp.value); }); inp.addEventListener("blur", () => Suggest.hide()); bar.append(inp);
+  c.cmp.forEach(q => { const b = btn(bar, "", "เอาออก", () => { c.cmp = c.cmp.filter(x => x !== q); buildChart(c); anaTools(); }); b.className = "chip"; b.innerHTML = '<b style="color:' + q.color + '">' + esc(q.sym) + "</b> ✕"; }); gap();
+  [["Log", 1, "สเกลราคาแบบ Log"], ["%", 2, "แสดงเป็น % จากแท่งซ้ายสุด"]].forEach(([t, v, n]) => btn(bar, t, n, () => { cfg.scale = cfg.scale === v ? 0 : v; save(); buildChart(c); anaBarSync(); }, "sc:" + v));
+  btn(bar, "รับ/ต้าน", "แสดงเส้นแนวรับแนวต้านที่คำนวณให้", () => { cfg.levels = !cfg.levels; save(); anaLevelsDraw(); anaBarSync(); }, "lv"); gap();
+  btn(bar, "ย้อนเล่น", "ย้อนกราฟกลับไปแล้วเล่นทีละแท่ง", () => anaReplay(c.replay ? 0 : Math.max(20, Math.round(c.bars.length * 0.7))), "rp");
+  btn(bar, "บันทึกรูป", "บันทึกกราฟเป็นไฟล์รูป", () => shotChart(c)); btn(bar, "ขยายเต็มหน้า", "ขยายเฉพาะกราฟ (Esc เพื่อกลับ)", () => anaBig(!document.body.classList.contains("big")), "big");
+  const r = $("ana-range"); r.innerHTML = "";
+  [["1 เดือน", 30], ["3 เดือน", 91], ["6 เดือน", 182], ["1 ปี", 365], ["ทั้งหมด", 1e5]].forEach(([t, d]) => btn(r, t, "แสดงช่วง " + t, () => { const B = shown(c); if (!B.length) return; const from = B[B.length - 1].time - d * 86400; fitView(c, Math.max(8, B.filter(b => b.time > from).length)); }));
+  const p = document.createElement("div"); p.id = "ana-replay"; p.hidden = !c.replay; r.append(p);
+  btn(p, "◀", "ถอยหนึ่งแท่ง", () => anaReplay(c.replay - 1)); btn(p, "▶ เล่น", "เล่น/หยุด", () => { if (anaPlay) { clearInterval(anaPlay); anaPlay = null; } else anaPlay = setInterval(() => { if (!anaCell || !anaCell.replay || anaCell.replay >= anaCell.bars.length) { clearInterval(anaPlay); anaPlay = null; anaBarSync(); return; } anaReplay(anaCell.replay + 1); }, 400); anaBarSync(); }, "play"); btn(p, "▶|", "ไปหนึ่งแท่ง", () => anaReplay(c.replay + 1));
+  const sl = document.createElement("input"); sl.type = "range"; sl.id = "ana-slide"; sl.setAttribute("aria-label", "ตำแหน่งย้อนเล่น"); sl.addEventListener("input", () => anaReplay(+sl.value)); p.append(sl); btn(p, "จบ", "ออกจากโหมดย้อนเล่น", () => anaReplay(0));
+  anaBarSync();
+}
+function anaReplay(n) {
+  const c = anaCell; if (!c) return; const was = c.replay || 0, N = c.bars.length;
+  if (!n) { clearInterval(anaPlay); anaPlay = null; } if (!was && !n) return;
+  c.replay = n ? Math.max(Math.min(20, N), Math.min(N, n)) : 0;
+  if (N) { const r = c.chart.timeScale().getVisibleLogicalRange(); paint(c); if (!was || !n) fitView(c); else if (r) { const d = c.replay - was; c.chart.timeScale().setVisibleLogicalRange({ from: r.from + d, to: r.to + d }); } }
+  anaBarSync();
+}
+function anaBarSync() {
+  const c = anaCell, cfg = anaCfg(); if (!c || !$("ana-bar")) return;
+  document.querySelectorAll("#ana-bar button[data-k], #ana-replay button[data-k]").forEach(b => { const k = b.dataset.k; b.setAttribute("aria-pressed", k === "iv:" + cfg.interval || k === "sc:" + (c.cmp.length ? 2 : cfg.scale) || k === "lv" && !!cfg.levels || k === "rp" && !!c.replay || k === "big" && document.body.classList.contains("big") || k === "play" && !!anaPlay); if (k === "play") b.textContent = anaPlay ? "❚❚ หยุด" : "▶ เล่น"; });
+  $("ana-replay").hidden = !c.replay; const s = $("ana-slide"); s.min = 20; s.max = c.bars.length; s.value = c.replay || c.bars.length;
+}
+function anaLevelsDraw() {   // แนวรับ/ต้านคำนวณจากข้อมูลล่าสุด จึงซ่อนตอนย้อนเล่น (ไม่ให้เห็นอนาคต)
+  const c = anaCell; if (!c || !c.chart) return;
+  if (c.lines && c.lineOn === c.s.main) c.lines.forEach(l => c.s.main.removePriceLine(l)); c.lines = []; c.lineOn = c.s.main;
+  if (!c.x || c.replay || !anaCfg().levels) return;
+  for (const [a, col, t] of [[c.x.lv.res, css("--down"), "ต้าน "], [c.x.lv.sup, css("--up"), "รับ "]]) a.slice(0, 2).forEach((l, i) => c.lines.push(c.s.main.createPriceLine({ price: l.p, color: col, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: t + (i + 1) })));
+}
+function anaHead(sym) {
+  const at = curList.indexOf(sym), go = (k, lab) => at >= 0 && curList[at + k] ? '<a class="ana-btn" href="' + anaHref(curList[at + k]) + '" title="' + esc(curList[at + k]) + '">' + lab + "</a>" : "";
   const s = SEARCH.find(e => e.code === sym);
-  return '<div class="ana-head"><button type="button" id="ana-back">← กลับ</button><h2>' + esc(sym) + '</h2><span class="ana-name">' + esc(s ? s.name : x && x.name) + "</span>" +
-    (x ? '<b class="ana-price">' + x.price + '</b><span class="chg ' + (x.chg >= 0 ? "up" : "down") + '">' + pct(x.chg) + "</span>" : "") +
-    '<span class="spacer"></span>' + go(-1, "", "◀ ก่อนหน้า") + go(1, "", "ถัดไป ▶") + '<button type="button" id="ana-star">☆ รายการโปรด</button><input id="ana-find" placeholder="ค้นหาตัวอื่นเพื่อวิเคราะห์" spellcheck="false" autocomplete="off" aria-label="ค้นหาหุ้นเพื่อวิเคราะห์"></div>';
+  return '<div class="ana-head"><button type="button" id="ana-back">← กลับ</button><h2>' + esc(sym) + '</h2><span class="ana-name">' + esc(s ? s.name : "") + '</span><b class="ana-price" id="ana-price"></b><span class="chg" id="ana-chg"></span>' +
+    '<span class="spacer"></span>' + go(-1, "◀ ก่อนหน้า") + go(1, "ถัดไป ▶") + '<button type="button" id="ana-star">☆ รายการโปรด</button><input id="ana-find" placeholder="ค้นหาตัวอื่นเพื่อวิเคราะห์" spellcheck="false" autocomplete="off" aria-label="ค้นหาหุ้นเพื่อวิเคราะห์"></div>';
 }
 function anaBind(sym) {
   $("ana-back").addEventListener("click", anaClose);
@@ -1387,14 +1397,16 @@ function anaBind(sym) {
   inp.addEventListener("keydown", e => { if (Suggest.onKey(e)) return; if (e.key === "Enter" && inp.value.trim()) pick(inp.value); });
   inp.addEventListener("blur", () => Suggest.hide());
 }
-function anaDraw(sym, info, hit) {
-  const box = $("analysis"), D = hit.bars, thai = sym.startsWith("SET:"), find = $("ana-find");
-  if (find && (document.activeElement === find || find.value)) return;   // กำลังพิมพ์ค้นหาอยู่ ไม่วาดทับ
-  if (D.length < 30) { anaDrop(); box.innerHTML = anaHead(sym, null) + '<div class="ana-wait">ข้อมูลย้อนหลังมีแค่ ' + D.length + " วัน น้อยเกินไปที่จะวิเคราะห์ (ต้องมีอย่างน้อย 30 วัน)</div>"; anaBind(sym); return; }
-  const bk = new Date(Date.now() + 25200000), live = thai && dayKey(D[D.length - 1].time) === Math.floor(bk / 86400000) && bk.getUTCHours() * 60 + bk.getUTCMinutes() < 1020;
-  const x = analyse(D, hit.mk, live), pr = precisionFor(info, x.c), f = v => fmt(v, pr), cls = v => v > 0 ? "up" : v < 0 ? "down" : "";
+function anaFill(sym, info, hit) {
+  const D = hit.bars, thai = sym.startsWith("SET:"), n = D.length;
+  if (!n) return;
+  const pr = precisionFor(info, D[n - 1].close), f = v => fmt(v, pr), cls = v => v > 0 ? "up" : v < 0 ? "down" : "";
   const cur = hit.meta.cur === "THB" ? " บาท" : hit.meta.cur ? " " + esc(hit.meta.cur) : "", P = v => v == null ? "–" : '<span class="' + cls(v) + '">' + pct(v) + "</span>";
-  const top = box.scrollTop; anaDrop();
+  $("ana-price").textContent = f(D[n - 1].close) + (hit.meta.cur === "THB" ? " บาท" : hit.meta.cur ? " " + hit.meta.cur : "");
+  if (n > 1) { const c = (D[n - 1].close / D[n - 2].close - 1) * 100; $("ana-chg").textContent = pct(c); $("ana-chg").className = "chg " + (c >= 0 ? "up" : "down"); }
+  if (n < 30) { $("ana-right").innerHTML = '<section class="ana-card"><p class="note">ข้อมูลย้อนหลังมีแค่ ' + n + " วัน น้อยเกินไปที่จะวิเคราะห์ (ต้องมีอย่างน้อย 30 วัน) แต่ดูกราฟได้ตามปกติ</p></section>"; return; }
+  const bk = new Date(Date.now() + 25200000), live = thai && dayKey(D[n - 1].time) === Math.floor(bk / 86400000) && bk.getUTCHours() * 60 + bk.getUTCMinutes() < 1020;
+  const x = anaCell.x = analyse(D, hit.mk, live);
   const up = x.sig.filter(s => s.v > 0).length, dn = x.sig.filter(s => s.v < 0).length, mid = x.sig.length - up - dn;
   const card = (t, h, c) => '<section class="ana-card ' + (c || "") + '"><h3>' + t + "</h3>" + h + "</section>";
   const row = (k, v) => "<tr><td>" + k + "</td><td>" + v + "</td></tr>";
@@ -1418,37 +1430,19 @@ function anaDraw(sym, info, hit) {
     const show = rows.slice(0, 12); const me = rows.find(o => o.s === sym); if (me && !show.includes(me)) show.push(me);
     if (show.length) ph = card("หุ้นในหมวดเดียวกัน · " + esc(sub.s.name), "<table><tr><th>ชื่อ</th><th>วันนี้</th><th>RSI</th><th>ปริมาณ</th></tr>" + show.map(o => "<tr" + (o.s === sym ? ' class="now"' : "") + '><td><a href="' + anaHref(o.s) + '">' + esc(o.s.slice(4)) + "</a></td><td>" + P((o.m[0] / o.m[1] - 1) * 100) + "</td><td>" + (o.m[12] == null ? "–" : o.m[12].toFixed(0)) + "</td><td>" + (o.m[6] > 0 ? (o.m[5] / o.m[6]).toFixed(1) + " เท่า" : "–") + "</td></tr>").join("") + '</table><p class="note">เรียงตามมูลค่าซื้อขาย ตัวเลขจากการคัดรอบล่าสุด</p>');
   }
-  box.innerHTML = anaHead(sym, { name: hit.meta.name, price: f(x.c) + cur, chg: x.chg }) + '<div class="ana-body"><div class="ana-main"><section class="ana-card"><h3>กราฟรายวัน <span class="ana-key"><i style="color:' + IND_COLOR.ema20 + '">EMA20</i> <i style="color:' + IND_COLOR.ema50 + '">EMA50</i> <i style="color:' + IND_COLOR.ema200 + '">EMA200</i> · เส้นประ = แนวรับ/แนวต้าน · ล่าง = RSI</span><span class="ana-range"></span></h3><div id="ana-chart"></div></section><div class="ana-two">' +
-    card("แนวรับ / แนวต้าน", lh) + card("ผลตอบแทน" + (hasM ? "เทียบตลาด" : ""), rh) + card("ความเสี่ยงและสภาพคล่อง", kh) + card("สถิติย้อนหลังของตัวนี้", hh) + "</div></div><div class=\"ana-side\">" +
-    card("สรุปสัญญาณ", sg) + (thai ? card("ติดกลุ่มคัดกรอง", gh) : "") + ph + '</div></div><p class="note ana-foot">ข้อมูลถึง ' + dmy(D[D.length - 1].time) + " · " + (info.src === "binance" ? "Binance" : hit.meta.src === "settrade" ? "Settrade" : "Yahoo Finance" + (thai ? " ช้ากว่าตลาดจริงราว 15 นาที" : "")) + " · ทุกอย่างในหน้านี้คิดจากสูตรกับราคาและปริมาณ ไม่ใช้ AI ไม่มีงบการเงินหรือข่าว และไม่ใช่คำแนะนำซื้อขาย</p>";
-  anaBind(sym);
-  box.querySelectorAll(".ana-grp").forEach(b => b.addEventListener("click", () => selectView({ t: "scan", k: b.dataset.k })));
-  anaPlot(D, x, pr); box.scrollTop = top;
+  $("ana-low").innerHTML = card("แนวรับ / แนวต้าน", lh) + card("ผลตอบแทน" + (hasM ? "เทียบตลาด" : ""), rh) + card("ความเสี่ยงและสภาพคล่อง", kh) + card("สถิติย้อนหลังของตัวนี้", hh);
+  $("ana-right").innerHTML = card("สรุปสัญญาณ", sg) + (thai ? card("ติดกลุ่มคัดกรอง", gh) : "") + ph;
+  $("ana-right").querySelectorAll(".ana-grp").forEach(b => b.addEventListener("click", () => selectView({ t: "scan", k: b.dataset.k })));
+  $("ana-note").textContent = "ข้อมูลถึง " + dmy(D[n - 1].time) + " · " + (info.src === "binance" ? "Binance" : hit.meta.src === "settrade" ? "Settrade" : "Yahoo Finance" + (thai ? " ช้ากว่าตลาดจริงราว 15 นาที" : "")) + " · บทวิเคราะห์คิดจากแท่งรายวันเสมอ ใช้สูตรกับราคาและปริมาณ ไม่ใช้ AI ไม่มีงบการเงินหรือข่าว และไม่ใช่คำแนะนำซื้อขาย";
+  anaLevelsDraw();
 }
-function anaPlot(D, x, pr) {
-  const upC = css("--up"), dnC = css("--down"), quiet = { priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false };
-  const ch = anaChart = LC.createChart($("ana-chart"), { autoSize: true, layout: { background: { type: "solid", color: css("--panel") }, textColor: css("--muted"), fontSize: 11, attributionLogo: false, panes: { separatorColor: css("--line"), separatorHoverColor: css("--line") } },
-    grid: { vertLines: { color: css("--grid") }, horzLines: { color: css("--grid") } }, rightPriceScale: { borderColor: css("--line") }, timeScale: { borderColor: css("--line"), rightOffset: 4 }, crosshair: { mode: 0 }, handleScroll: { mouseWheel: false }, handleScale: { mouseWheel: false }, localization: { locale: "th-TH-u-ca-gregory" } });
-  const main = ch.addSeries(LC.CandlestickSeries, { upColor: upC, downColor: dnC, borderVisible: false, wickUpColor: upC, wickDownColor: dnC, priceFormat: { type: "price", precision: pr, minMove: 1 / 10 ** pr } });
-  main.setData(D); main.priceScale().applyOptions({ scaleMargins: { top: 0.06, bottom: 0.2 } });
-  const v = ch.addSeries(LC.HistogramSeries, { priceFormat: { type: "volume" }, priceScaleId: "", ...quiet }); v.priceScale().applyOptions({ scaleMargins: { top: 0.84, bottom: 0 } });
-  v.setData(D.map(b => ({ time: b.time, value: b.volume, color: (b.close >= b.open ? upC : dnC) + "66" })));
-  for (const [k, a] of [["ema20", x.E20], ["ema50", x.E50], ["ema200", x.E200]]) ch.addSeries(LC.LineSeries, { color: IND_COLOR[k], lineWidth: 1, ...quiet }).setData(toLine(D, a));
-  for (const [a, col, t] of [[x.lv.res, dnC, "ต้าน "], [x.lv.sup, upC, "รับ "]]) a.slice(0, 2).forEach((l, i) => main.createPriceLine({ price: l.p, color: col, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: t + (i + 1) }));
-  const rs = ch.addSeries(LC.LineSeries, { color: IND_COLOR.rsi, lineWidth: 1, priceLineVisible: false, priceFormat: { type: "price", precision: 1, minMove: 0.1 } }, 1);
-  rs.setData(toLine(D, x.R)); for (const lv of [70, 30]) rs.createPriceLine({ price: lv, color: css("--muted"), lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
-  ch.panes().forEach((p, k) => p.setStretchFactor(k ? 1 : 3.6));
-  const host = document.querySelector(".ana-range"), setR = k => { anaRange = k; ch.timeScale().setVisibleLogicalRange({ from: Math.max(-1, D.length - k), to: D.length + 3 }); [...host.children].forEach(b => b.setAttribute("aria-pressed", +b.dataset.n === k)); };
-  [["3 เดือน", 62], ["6 เดือน", 125], ["1 ปี", 250], ["2 ปี", 500]].forEach(([t, k]) => { const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.dataset.n = k; b.addEventListener("click", () => setR(k)); host.append(b); });
-  setR(anaRange);
-}
-setInterval(() => { if (anaSym && !document.hidden) { anaSeq++; anaOpen(anaSym); } }, 120000);
+setInterval(() => { const c = anaCell; if (!c || document.hidden || c.busy) return; const w = c.info.src === "binance" ? 10000 : Math.max(30, +state.refresh || 60) * 1000; if (Date.now() - c.at >= w) anaLoad(); }, 5000);
 document.addEventListener("keydown", e => { if (e.key === "Escape" && anaSym && !e.defaultPrevented && !document.querySelector("dialog[open]") && document.activeElement.tagName !== "INPUT") anaClose(); });
 
 /* ---------- หน้าจอ ---------- */
 function render() {
   document.documentElement.dataset.theme = state.theme;
-  cells.forEach(c => c.chart && c.chart.remove());
+  chartForget(); cells.forEach(c => c.chart && c.chart.remove());
   grid.className = ""; grid.innerHTML = "";
   grid.style.gridTemplateColumns = "repeat(" + state.cols + ", minmax(0, 1fr))";
   grid.style.gridTemplateRows = "repeat(" + state.rows + ", minmax(0, 1fr))";
@@ -1572,12 +1566,14 @@ function textToGroups(text) {
   }
   return out.filter(g => g.subs.length);
 }
-function restyle() { cells.forEach(buildChart); if (anaSym) { anaSeq++; anaOpen(anaSym); } syncButtons(); }   // เปลี่ยนอินดิเคเตอร์/ธีมโดยไม่โหลดข้อมูลใหม่
+function restyle() { cells.forEach(buildChart); if (anaCell) { buildChart(anaCell); anaBarSync(); } syncButtons(); }   // เปลี่ยนอินดิเคเตอร์/ธีมโดยไม่โหลดข้อมูลใหม่
 function syncButtons() {
   document.querySelectorAll("#layouts button").forEach(b => b.setAttribute("aria-pressed", b.dataset.c == state.cols && b.dataset.r == state.rows));
   document.querySelectorAll("#intervals button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === state.interval));
   document.querySelectorAll("#indicators button").forEach(b => b.setAttribute("aria-pressed", !!state.ind[b.dataset.v]));
   $("style").value = state.style;
+  document.querySelectorAll("#indicators button[data-v]").forEach(b => { const d = IND_BY[b.dataset.v]; b.textContent = indLabel(d); b.title = d.full; });
+  const more = INDS.filter(d => state.ind[d.id] && !INDICATORS.some(i => i[0] === d.id)).length; $("btn-inds").textContent = "อื่นๆ" + (more ? " " + more : ""); $("btn-inds").setAttribute("aria-pressed", more > 0);
 }
 function addButtons(host, items, onClick) {
   items.forEach(it => { const b = document.createElement("button"); b.type = "button"; onClick.setup(b, it); b.addEventListener("click", () => onClick.run(it)); $(host).append(b); });
@@ -1595,6 +1591,10 @@ addButtons("intervals", INTERVALS, { setup: (b, [v, t]) => { b.dataset.v = v; b.
   run: ([v]) => { state.interval = v; save(); cells.forEach(c => { c.bars = []; c.fitted = false; }); restyle(); loadAll(); } });
 addButtons("indicators", INDICATORS, { setup: (b, [v, t]) => { b.dataset.v = v; b.textContent = t; },
   run: ([v]) => { state.ind[v] = !state.ind[v]; save(); restyle(); } });
+{ const b = document.createElement("button"); b.type = "button"; b.id = "btn-inds"; b.title = "อินดิเคเตอร์ทั้งหมดและค่าที่ปรับได้"; b.addEventListener("click", () => openInds(null)); $("indicators").append(b); }
+STYLES.forEach(([v, t]) => $("style").add(new Option(t, v)));
+$("btn-rail").addEventListener("click", () => { state.rail = state.rail === false; if (!state.rail) setToolQuiet(); save(); railSync(); });
+railBuild();
 $("style").addEventListener("change", e => { state.style = e.target.value; save(); restyle(); });
 $("btn-detail").addEventListener("click", () => { const on = cells.some(c => c.detail.hidden); cells.forEach(c => setDetail(c, on, true)); state.details = [...detailOpen]; save(); });
 $("btn-theme").addEventListener("click", () => { state.theme = state.theme === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = state.theme; save(); restyle(); });
