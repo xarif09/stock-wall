@@ -82,7 +82,11 @@
   .ana-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 8px; } .ana-bar button, .ana-bar select, .ana-bar input { height: 28px; padding: 0 8px; font-size: 12px; } .ana-bar i { width: 1px; height: 18px; background: var(--line); margin: 0 4px; } #ana-cmp { width: 130px; } .ana-bar .chip b { font-weight: 600; }
   #ana-replay { display: flex; align-items: center; gap: 4px; flex: 1 1 260px; } #ana-replay[hidden] { display: none; } #ana-replay input { flex: 1; min-width: 80px; padding: 0; }
   body.big header, body.big #side, body.big .ana-head, body.big .ana-side, body.big #ana-low, body.big #ana-note { display: none; } body.big .ana-body { display: block; } body.big #analysis { padding: 0; } body.big .ana-main > .ana-card { height: 100vh; height: 100dvh; display: flex; flex-direction: column; border: 0; border-radius: 0; padding: 6px 8px; } body.big #ana-chart { flex: 1; height: auto; min-height: 0; }
-  .stage { flex: 1; min-width: 0; min-height: 0; display: flex; position: relative; }
+  .stage { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; position: relative; }
+  #portbar { flex: none; display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-bottom: 1px solid var(--line); background: var(--panel); font-size: 13px; } #portbar[hidden] { display: none; }
+  #port-sum { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 2px 16px; color: var(--muted); } #port-sum b { color: var(--text); } #port-sum b.up, .pos b.up { color: var(--up); } #port-sum b.down, .pos b.down { color: var(--down); } #portbar button { flex: none; height: 28px; font-size: 13px; }
+  .pos { position: absolute; left: 6px; bottom: 30px; z-index: 3; pointer-events: none; font-size: 11px; padding: 2px 7px; border-radius: 3px; border: 1px solid var(--line); background: color-mix(in srgb, var(--panel) 90%, transparent); max-width: calc(100% - 80px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .port-table input { width: 110px; text-align: right; } .port-table a { color: var(--accent); } .port-table .sum td { font-weight: 600; }
   body.ana header .group:not(.info):not(.tools), body.ana #btn-detail, body.ana #btn-symbols { display: none; }
   .ana-link { position: absolute; right: 0; bottom: 0; z-index: 3; height: 24px; padding: 0 5px; display: flex; align-items: center; font-size: 11px; color: var(--accent); background: var(--panel); text-decoration: none; }
   .ana-link:hover { text-decoration: underline; }
@@ -229,7 +233,7 @@
 <div class="main">
   <aside id="side" aria-label="กลุ่มหุ้น"></aside>
   <div id="rail" role="toolbar" aria-label="เครื่องมือวาด"></div>
-  <div class="stage"><main id="grid"></main><article id="analysis" aria-label="วิเคราะห์หุ้นรายตัว" hidden></article></div>
+  <div class="stage"><div id="portbar" hidden><div id="port-sum"></div><button id="port-table" type="button">ดูตาราง</button><button id="port-import" type="button"></button></div><main id="grid"></main><article id="analysis" aria-label="วิเคราะห์หุ้นรายตัว" hidden></article></div>
 </div>
 
 <dialog id="dlg-symbols">
@@ -246,6 +250,20 @@
 <div id="drawbar" role="toolbar" aria-label="แก้ภาพวาด" hidden></div>
 <div id="ctxmenu" role="menu" hidden></div>
 <div id="toast" role="status" hidden></div>
+<dialog id="dlg-port">
+  <h2>นำเข้าพอร์ตจาก Streaming</h2>
+  <p>ในหน้า Portfolio ของ Streaming กด Ctrl+A แล้ว Ctrl+C จากนั้นกลับมากดปุ่มด้านล่าง ถ้าคัดลอกไม่ได้ พิมพ์เองบรรทัดละตัว เช่น <code>PTT 1000 34.50</code> (ชื่อ จำนวน ทุนเฉลี่ย)</p>
+  <p><button id="port-clip" type="button">ดึงจากที่คัดลอกไว้</button></p>
+  <textarea id="port-text" spellcheck="false" aria-label="ข้อความจาก Streaming" style="height:110px"></textarea>
+  <p id="port-msg" role="status"></p>
+  <div id="port-prev" style="max-height:36vh;overflow:auto"></div>
+  <p class="credit">ดูสถานะอย่างเดียว ไม่ได้เชื่อมกับบัญชีหุ้นและส่งคำสั่งไม่ได้ ไม่ต้องใส่รหัสผ่านหรือ PIN เมื่อซื้อขายเพิ่มให้นำเข้าใหม่ รายการเดิมจะถูกแทนที่</p>
+  <div class="dlg-actions">
+    <button id="port-clear" type="button" style="margin-right:auto">ลบข้อมูลพอร์ต</button>
+    <button type="button" data-close>ยกเลิก</button>
+    <button id="port-save" type="button" class="primary">บันทึก</button>
+  </div>
+</dialog>
 <dialog id="dlg-inds">
   <h2 id="inds-title"></h2>
   <div id="inds-body"></div>
@@ -300,7 +318,8 @@
 </dialog>
 
 <script src="lightweight-charts.js"></script>
-<script src="chart.js?v=1"></script>
+<script src="chart.js?v=2"></script>
+<script src="port.js?v=1"></script>
 <script src="config.js?v=3"></script>
 <script>
 "use strict";
@@ -861,7 +880,7 @@ function drawHead(cell) {
   if (prev == null) prev = bars.length > 1 ? bars[bars.length - 2].close : null;
   const nm = meta.name || ((SEARCH.find(x => x.code === curList[cell.idx]) || {}).name || "").split(" · ")[0];
   cell.nameEl.textContent = nm; cell.nameEl.title = nm + (meta.src === "settrade" ? " · ราคาจาก Settrade" : "");
-  cell.priceEl.textContent = fmt(price, cell.prec);
+  cell.priceEl.textContent = fmt(price, cell.prec); portTick(cell, price);
   cell.curEl.textContent = meta.cur === "THB" ? "บาท" : (meta.cur || "");
   if (meta.pct != null || prev) {
     const pct = meta.pct != null ? meta.pct : (price - prev) / prev * 100;
@@ -1450,7 +1469,7 @@ function render() {
   const per = state.cols * state.rows;
   let n = per, offset = 0, pages = 1;
   if (state.view.t === "board") while (state.symbols.length < n) state.symbols.push(DEFAULT_SYMBOLS[state.symbols.length % DEFAULT_SYMBOLS.length]);
-  else {
+  if (state.view.t !== "board" || portItems().length) {   // มีพอร์ต: กระดานแบ่งหน้าได้ ตัวที่ถืออยู่จะได้เห็นครบ
     pages = Math.max(1, Math.ceil(curList.length / per));
     page = Math.max(0, Math.min(page, pages - 1)); offset = page * per;
     n = Math.min(per, curList.length - offset);
@@ -1466,7 +1485,7 @@ function render() {
     e.innerHTML = state.view.t === "scan" ? (scan.at ? "ตอนนี้ไม่มีหุ้นตัวไหนเข้าเงื่อนไขของกลุ่มนี้" : "ยังไม่มีผลคัดกรอง ระบบจะคัดให้เองเมื่อเชื่อมต่อตัวดึงราคาได้") : state.view.t === "auto" ? "กำลังโหลดรายชื่อหุ้นของกลุ่มนี้…" : state.view.t === "fav" ? "ยังไม่มีรายการโปรด<br>กดดาว ☆ ที่หัวช่องกราฟของหุ้นที่ต้องการ แล้วหุ้นนั้นจะมาอยู่ที่นี่" : "กลุ่มนี้ยังไม่มีหุ้น กดปุ่ม แก้กลุ่ม เพื่อเพิ่ม";
     grid.append(e);
   }
-  cells.forEach(buildChart);
+  cells.forEach(buildChart); portBar();
   syncButtons(); loadAll();
 }
 function fitLayout(count) {
@@ -1594,7 +1613,7 @@ addButtons("indicators", INDICATORS, { setup: (b, [v, t]) => { b.dataset.v = v; 
 { const b = document.createElement("button"); b.type = "button"; b.id = "btn-inds"; b.title = "อินดิเคเตอร์ทั้งหมดและค่าที่ปรับได้"; b.addEventListener("click", () => openInds(null)); $("indicators").append(b); }
 STYLES.forEach(([v, t]) => $("style").add(new Option(t, v)));
 $("btn-rail").addEventListener("click", () => { state.rail = state.rail === false; if (!state.rail) setToolQuiet(); save(); railSync(); });
-railBuild();
+railBuild(); portInit();
 $("style").addEventListener("change", e => { state.style = e.target.value; save(); restyle(); });
 $("btn-detail").addEventListener("click", () => { const on = cells.some(c => c.detail.hidden); cells.forEach(c => setDetail(c, on, true)); state.details = [...detailOpen]; save(); });
 $("btn-theme").addEventListener("click", () => { state.theme = state.theme === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = state.theme; save(); restyle(); });
@@ -1656,7 +1675,8 @@ $("pw-set").addEventListener("click", async () => {
   } catch (e) { out.textContent = "✗ ติดต่อ Apps Script ไม่ได้"; }
 });
 $("cfg-link").addEventListener("click", async () => {
-  const bytes = new TextEncoder().encode(JSON.stringify({ ...state, api: $("api-url").value.trim() || state.api }));
+  // ไม่ใส่ข้อมูลพอร์ตลงในลิงก์ เครื่องใหม่ได้จากการซิงก์หลังเข้าสู่ระบบแทน
+  const bytes = new TextEncoder().encode(JSON.stringify({ ...state, port: undefined, at: state.port ? 0 : state.at, api: $("api-url").value.trim() || state.api }));
   let bin = ""; bytes.forEach(b => bin += String.fromCharCode(b));
   const link = location.origin + location.pathname + "#cfg=" + btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   const out = $("cfg-result");

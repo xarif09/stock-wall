@@ -147,6 +147,7 @@ function buildChart(cell) {
   chart.subscribeCrosshairMove(p => drawLegend(cell, p && p.time != null ? p.time : null));
   cell.chart = chart; cell.s = s; cell.fitted = !!keep;
   s.main.attachPrimitive(drawLayer(cell));
+  portLine(cell);
   if (cell.bars.length) { paint(cell); if (keep) chart.timeScale().setVisibleLogicalRange(keep); }
 }
 
