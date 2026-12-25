@@ -86,6 +86,7 @@
   #portbar { flex: none; display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-bottom: 1px solid var(--line); background: var(--panel); font-size: 13px; } #portbar[hidden] { display: none; }
   #port-sum { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 2px 16px; color: var(--muted); } #port-sum b { color: var(--text); } #port-sum b.up, .pos b.up { color: var(--up); } #port-sum b.down, .pos b.down { color: var(--down); } #portbar button { flex: none; height: 28px; font-size: 13px; }
   .pos { position: absolute; left: 6px; bottom: 30px; z-index: 3; pointer-events: none; font-size: 11px; padding: 2px 7px; border-radius: 3px; border: 1px solid var(--line); background: color-mix(in srgb, var(--panel) 90%, transparent); max-width: calc(100% - 80px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .filebtn { display: inline-flex; align-items: center; padding: 4px 10px; border: 1px solid var(--line); border-radius: 4px; color: var(--text); cursor: pointer; } .filebtn:hover { border-color: var(--muted); } .filebtn input { position: absolute; opacity: 0; width: 1px; height: 1px; } .filebtn:focus-within { outline: 2px solid var(--accent); }
   .port-table input { width: 110px; text-align: right; } .port-table a { color: var(--accent); } .port-table .sum td { font-weight: 600; }
   body.ana header .group:not(.info):not(.tools), body.ana #btn-detail, body.ana #btn-symbols { display: none; }
   .ana-link { position: absolute; right: 0; bottom: 0; z-index: 3; height: 24px; padding: 0 5px; display: flex; align-items: center; font-size: 11px; color: var(--accent); background: var(--panel); text-decoration: none; }
@@ -252,9 +253,10 @@
 <div id="toast" role="status" hidden></div>
 <dialog id="dlg-port">
   <h2>นำเข้าพอร์ตจาก Streaming</h2>
-  <p>ในหน้า Portfolio ของ Streaming กด Ctrl+A แล้ว Ctrl+C จากนั้นกลับมากดปุ่มด้านล่าง ถ้าคัดลอกไม่ได้ พิมพ์เองบรรทัดละตัว เช่น <code>PTT 1000 34.50</code> (ชื่อ จำนวน ทุนเฉลี่ย)</p>
-  <p><button id="port-clip" type="button">ดึงจากที่คัดลอกไว้</button></p>
-  <textarea id="port-text" spellcheck="false" aria-label="ข้อความจาก Streaming" style="height:110px"></textarea>
+  <p><b>1.</b> เปิดหน้า Portfolio ใน Streaming กด <code>Windows + Shift + S</code> แล้วลากคลุมตารางหุ้น<br><b>2.</b> กลับมาหน้านี้ กด <code>Ctrl + V</code> หรือปุ่มด้านล่าง<br>ตารางยาวให้เลื่อนแล้วทำซ้ำ ระบบต่อรายการให้เอง รูปอ่านในเครื่องนี้ ไม่ถูกส่งไปไหน</p>
+  <p><button id="port-clip" type="button">วางรูปที่ถ่ายไว้</button> <label class="filebtn">เลือกไฟล์รูป<input id="port-file" type="file" accept="image/*" multiple></label></p>
+  <p style="margin-bottom:4px">หรือพิมพ์เองบรรทัดละตัว เช่น <code>PTT 1000 34.50</code> (ชื่อ จำนวน ราคาที่ซื้อ)</p>
+  <textarea id="port-text" spellcheck="false" aria-label="ข้อความจาก Streaming" style="height:80px"></textarea>
   <p id="port-msg" role="status"></p>
   <div id="port-prev" style="max-height:36vh;overflow:auto"></div>
   <p class="credit">ดูสถานะอย่างเดียว ไม่ได้เชื่อมกับบัญชีหุ้นและส่งคำสั่งไม่ได้ ไม่ต้องใส่รหัสผ่านหรือ PIN เมื่อซื้อขายเพิ่มให้นำเข้าใหม่ รายการเดิมจะถูกแทนที่</p>
@@ -319,7 +321,7 @@
 
 <script src="lightweight-charts.js"></script>
 <script src="chart.js?v=2"></script>
-<script src="port.js?v=1"></script>
+<script src="port.js?v=2"></script>
 <script src="config.js?v=3"></script>
 <script>
 "use strict";

@@ -11,24 +11,32 @@ function portNum(t) {
   if (!/^[(+\-−]?\d[\d,]*(\.\d+)?\)?%?$|^[+\-−]?\.\d+%?$/.test(t)) return null;
   const v = +t.replace(/[^\d.]/g, ""); return { v: /^[(\-−]/.test(t) ? -v : v, pct: t.endsWith("%") };
 }
-function portParse(text) {
+// ชื่อที่อ่านจากรูปเพี้ยนไปหนึ่งแบบที่พบบ่อย (O/0, I/1, S/5, B/8) ให้เทียบกับชื่อหุ้นจริงในตลาด
+const portLook = t => t.replace(/[0QD]/g, "O").replace(/[1L|]/g, "I").replace(/5/g, "S").replace(/8/g, "B");
+function portFix(t) { if (THAI.has(t) || t.length < 2) return t; const k = portLook(t), hit = [...THAI].filter(x => x.length === t.length && portLook(x) === k); return hit.length === 1 ? hit[0] : t; }
+function portParse(text, img) {
   const rows = []; let cur = null;
   for (const line of String(text).split(/\n/)) {
     const tk = line.trim().split(/[\s|]+/).filter(Boolean);
     tk.forEach((t, i) => {
       const n = portNum(t); if (n) { if (cur) cur.n.push(n); return; }
-      const raw = (i === 0 ? t.toUpperCase() : t).replace(/^SET:/, "").replace(/\.BK$/, "").replace(/-[RF]$/, ""), next = tk[i + 1];
+      const raw0 = (i === 0 ? t.toUpperCase() : t).replace(/^SET:/, "").replace(/\.BK$/, "").replace(/-[RF]$/, ""), fix = img && i === 0 ? portFix(raw0) : raw0, raw = fix, next = tk[i + 1];
       if (!/^[A-Z0-9][A-Z0-9&.\-]*$/.test(raw) || !/[A-Z]/.test(raw)) { if (/^(total|sum|รวม)/i.test(t)) cur = null; return; }
       if (PORT_SKIP.has(raw)) { cur = null; return; }
       const known = THAI.has(raw), alone = tk.length === 1;
-      if (known && (t === raw || i === 0) || (i === 0 && !known && t === raw && (alone || next && portNum(next)))) rows.push(cur = { s: raw, t, n: [], known });
+      if (known && (t === raw0 || i === 0) || (i === 0 && !known && t === raw0 && (alone || next && portNum(next)))) rows.push(cur = { s: raw, t, n: [], known });
     });
   }
   const out = [], seen = new Set(), got = rows.filter(r => r.known || r.n.length).map(r => ({ r, x: { s: "SET:" + r.s, known: r.known, ...portSolve(r.n.filter(k => !k.pct).map(k => k.v)) } }));
   // คัดลอกมาทั้งหน้า: มีแถวที่ยอดเงินตรงกันพอดี (คือตารางพอร์ต) ก็ใช้เฉพาะแถวพวกนั้น ไม่เอารายการราคาส่วนอื่นของจอ
   const strict = got.some(g => g.x.sure), skip = [];
   for (const { r, x } of got) {
-    if (strict && !x.sure) { skip.push(r.s); continue; }
+    if (img) {   // จากรูป: เชื่อเองเฉพาะแถวที่ยอดเงินตรงกัน แถวอื่นให้ผู้ใช้ตรวจ และแถวที่ซ้ำจากรูปที่เลื่อนต่อกันนับครั้งเดียว
+      if (!x.sure && r.n.length < (strict ? 3 : 2)) { if (r.known) skip.push(r.s); continue; } x.ok = !!x.sure;
+      const dup = out.find(o => o.t === r.t); if (dup) { if (x.sure && !dup.sure) Object.assign(dup, x); continue; }
+      x.t = r.t;
+    }
+    if (!img && strict && !x.sure) { skip.push(r.s); continue; }
     const id = [r.t, x.q, x.c].join(); if (x.q && seen.has(id)) continue; seen.add(id);   // แถวเดิมแสดงซ้ำบนจอ
     const old = out.find(o => o.s === x.s);
     if (!old) out.push(x);
@@ -75,14 +83,53 @@ function portTick(cell, price) {   // เรียกทุกครั้งท
 function portLine(cell) { const x = portOf(symOf(cell)); if (x && x.q && x.c) cell.s.main.createPriceLine({ price: x.c, color: css("--accent"), lineWidth: 1, lineStyle: 1, axisLabelVisible: true, title: "ทุน" }); }
 
 /* ---------- หน้าต่างนำเข้า ---------- */
-let portDraft = [];
-function portOpen() { $("port-text").value = ""; portDraft = portItems().map(x => ({ ...x, ok: true, known: true })); portDrawDraft(); $("dlg-port").showModal(); portClip(false); }
+let portDraft = [], portImg = false, portBusy = false;
+function portOpen() { $("port-text").value = ""; portImg = false; portDraft = portItems().map(x => ({ ...x, ok: true, known: true })); portDrawDraft(); $("dlg-port").showModal(); portClip(false); }
 // กดปุ่มแล้วอ่านสิ่งที่คัดลอกไว้ให้เลย ใช้เฉพาะเมื่อเป็นตารางพอร์ตจริง ข้อความอื่นไม่แตะต้อง
 async function portClip(tell) {
-  let t = ""; try { t = await navigator.clipboard.readText(); } catch (e) { if (tell) toast("เบราว์เซอร์ไม่ให้อ่าน กด Ctrl+V ในช่องแทน"); return; }
+  let t = "";
+  try {
+    for (const it of await navigator.clipboard.read()) {
+      const k = it.types.find(x => x.startsWith("image/")); if (k) return portShot(await it.getType(k), !tell);
+      if (it.types.includes("text/plain")) t = await (await it.getType("text/plain")).text();
+    }
+  } catch (e) { if (tell) toast("เบราว์เซอร์ไม่ให้อ่าน กด Ctrl+V ในหน้าต่างนี้แทน"); return; }
   if (!$("dlg-port").open || $("port-text").value.trim()) return;
   const d = portParse(t); if (!d.length || !d.strict) { if (tell) toast("สิ่งที่คัดลอกไว้ไม่มีตารางพอร์ต"); return; }
   $("port-text").value = t; portDraft = d; portDrawDraft();
+}
+/* ---------- อ่านรูปหน้าจอ : ตัวอ่านตัวอักษร Tesseract ทำงานในเบราว์เซอร์นี้ รูปไม่ถูกส่งไปไหน ---------- */
+let ocrOn = null;
+function ocrStart() {
+  if (!ocrOn) ocrOn = (async () => {
+    if (!window.Tesseract) await new Promise((ok, no) => { const e = document.createElement("script"); e.src = "ocr/tesseract.min.js"; e.onload = ok; e.onerror = () => no(new Error("โหลดตัวอ่านรูปไม่ได้")); document.head.append(e); });
+    const at = new URL("ocr/", location.href.split("#")[0]).href, w = await Tesseract.createWorker("eng", 1, { workerPath: at + "worker.min.js", corePath: at + "tesseract-core-simd-lstm.wasm.js", langPath: at, workerBlobURL: false });
+    await w.setParameters({ tessedit_pageseg_mode: "11", preserve_interword_spaces: "1", user_defined_dpi: "220" }); return w;
+  })().catch(e => { ocrOn = null; throw e; });
+  return ocrOn;
+}
+async function ocrPrep(blob) {   // ขยายและแปลงเป็นตัวดำบนพื้นขาว อ่านแม่นขึ้นทั้งธีมมืดและสว่าง รวมตัวเลขสีเขียว/แดง
+  const im = await createImageBitmap(blob), k = Math.max(1, Math.min(3, 4800 / im.width, 4800 / im.height)), c = document.createElement("canvas"); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+  const x = c.getContext("2d", { willReadFrequently: true }); x.imageSmoothingQuality = "high"; x.drawImage(im, 0, 0, c.width, c.height); const d = x.getImageData(0, 0, c.width, c.height), a = d.data, n = a.length / 4;
+  let sum = 0; for (let i = 0; i < a.length; i += 4) sum += a[i] + a[i + 1] + a[i + 2]; const dark = sum / n / 3 < 128, g = new Uint8Array(n), h = new Uint32Array(256);
+  for (let i = 0; i < n; i++) { const q = i * 4, v = dark ? 255 - Math.max(a[q], a[q + 1], a[q + 2]) : Math.min(a[q], a[q + 1], a[q + 2]); g[i] = v; h[v]++; }
+  const at = f => { let s = 0; for (let v = 0; v < 256; v++) { s += h[v]; if (s >= n * f) return v; } return 255; }, lo = at(0.005), hi = Math.max(lo + 30, at(0.5));
+  for (let i = 0; i < n; i++) { const v = Math.max(0, Math.min(255, (g[i] - lo) / (hi - lo) * 255)); a[i * 4] = a[i * 4 + 1] = a[i * 4 + 2] = v; a[i * 4 + 3] = 255; }
+  x.putImageData(d, 0, 0); return c;
+}
+function ocrRows(blocks) {   // เรียงคำกลับเป็นแถวตามตำแหน่งบนจอ
+  const W = (blocks || []).flatMap(b => b.paragraphs).flatMap(p => p.lines).flatMap(l => l.words).filter(w => w.text.trim()).map(w => ({ t: w.text.trim(), x: w.bbox.x0, y: (w.bbox.y0 + w.bbox.y1) / 2, h: w.bbox.y1 - w.bbox.y0 })).sort((a, b) => a.y - b.y), rows = [];
+  const mh = W.map(w => w.h).sort((a, b) => a - b)[W.length >> 1] || 1;
+  for (const w of W) { const r = rows[rows.length - 1]; if (r && Math.abs(w.y - r.y) < mh * 0.7) { r.w.push(w); r.y = r.w.reduce((s, q) => s + q.y, 0) / r.w.length; } else rows.push({ y: w.y, w: [w] }); }
+  return rows.map(r => r.w.sort((a, b) => a.x - b.x).map(w => w.t.replace(/[—–]/g, "-").replace(/^[|'"‘’“”`~_]+|[|'"‘’“”`~_;:]+$/g, "")).filter(Boolean).join(" ")).join("\n");
+}
+async function portShot(blob, quiet) {
+  if (portBusy) return; portBusy = true; $("port-msg").textContent = "กำลังอ่านรูป… ครั้งแรกใช้เวลานานกว่าปกติ";
+  try {
+    const w = await ocrStart(), { data } = await w.recognize(await ocrPrep(blob), {}, { blocks: true, text: false }), t = ocrRows(data.blocks), d = portParse(t, true);
+    if (!d.length) { portDrawDraft(); $("port-msg").textContent = quiet ? "" : "อ่านไม่พบตารางพอร์ตในรูป ลองถ่ายให้เห็นชื่อหุ้น จำนวน และราคาเฉลี่ยชัดๆ โดยไม่ย่อหน้าจอ"; return; }
+    const old = portImg ? $("port-text").value.trimEnd() + "\n" : ""; portImg = true; $("port-text").value = old + t; portDraft = portParse($("port-text").value, true); portDrawDraft();
+  } catch (e) { $("port-msg").textContent = "อ่านรูปไม่ได้: " + (e && e.message || e); } finally { portBusy = false; }
 }
 function portDrawDraft() {
   const box = $("port-prev"), old = portItems(), pasted = !!$("port-text").value.trim(); box.innerHTML = "";
@@ -113,8 +160,10 @@ function portTable() {
 }
 function portInit() {
   $("port-import").addEventListener("click", portOpen); $("port-table").addEventListener("click", portTable);
-  $("port-text").addEventListener("input", () => { const v = $("port-text").value; portDraft = v.trim() ? portParse(v) : portItems().map(x => ({ ...x, ok: true, known: true })); portDrawDraft(); });
+  $("port-text").addEventListener("input", () => { const v = $("port-text").value; if (!v.trim()) portImg = false; portDraft = v.trim() ? portParse(v, portImg) : portItems().map(x => ({ ...x, ok: true, known: true })); portDrawDraft(); });
   $("port-save").addEventListener("click", () => portSave(portDraft));
-  $("port-clip").addEventListener("click", () => { $("port-text").value = ""; portClip(true); });
+  $("port-clip").addEventListener("click", () => { if (!portImg) $("port-text").value = ""; portClip(true); });
+  $("dlg-port").addEventListener("paste", e => { const f = [...(e.clipboardData ? e.clipboardData.items : [])].find(i => i.type.startsWith("image/")); if (f) { e.preventDefault(); portShot(f.getAsFile()); } });
+  $("port-file").addEventListener("change", async e => { for (const f of [...e.target.files]) await portShot(f); e.target.value = ""; });
   $("port-clear").addEventListener("click", () => { if (confirm("ลบข้อมูลพอร์ตที่นำเข้าไว้ออกจากระบบนี้? (ไม่กระทบพอร์ตจริงใน Streaming)")) portSave([]); });
 }
